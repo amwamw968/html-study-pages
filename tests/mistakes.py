@@ -4,7 +4,7 @@ import base64
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from regression import BASE, serve
+from regression import BASE, ROOT, serve
 
 PHOTO = """() => {
   const c = document.createElement('canvas');
@@ -68,6 +68,10 @@ def run(browser, args):
             if fixture.is_file():
                 return route.fulfill(path=fixture, headers={'Access-Control-Allow-Origin': '*'},
                     content_type='application/octet-stream' if name.endswith('traineddata') else 'text/javascript')
+        if req.url.startswith(BASE + 'vendor/katex-0.19.1/'):
+            f = req.url.removeprefix(BASE)
+            if f in {'vendor/katex-0.19.1/katex.min.css','vendor/katex-0.19.1/katex.min.js'}:
+                return route.fulfill(path=ROOT / f)
         return serve(route)
 
     def page(mobile=False):
@@ -133,6 +137,7 @@ def run(browser, args):
     idle(p)
     assert p.locator('#total').text_content() == '1', p.locator('#status').text_content()
     p.locator('#pages button').nth(1).click()
+    p.locator('#addBox').click()
     drag(p, '#stage', (.1,.29), (.9,.57))
     snap(p, 'box')
     before = pixel(p,320,128)
@@ -230,6 +235,23 @@ def run(browser, args):
     snap(m, 'mobile')
     assert m.locator('#photo').get_attribute('capture') == 'environment'
     attach(m, '#camera', photo)
+    m.locator('#addBox').tap()
+    canvas = m.locator('#paperImg canvas')
+    canvas.scroll_into_view_if_needed()
+    r = canvas.bounding_box()
+    count = m.locator('.region-card').count()
+    session = m.context.new_cdp_session(m)
+    def touch(kind, fx, fy):
+        points = [{'x':r['x']+fx*r['width'],'y':r['y']+fy*r['height']}] if kind != 'touchEnd' else []
+        session.send('Input.dispatchTouchEvent', {'type':kind,'touchPoints':points})
+    touch('touchStart', .07, .23)
+    touch('touchMove', .86, .4)
+    touch('touchEnd', 0, 0)
+    assert m.locator('.region-card').count() == count + 1
+    # CDP starts a real touch drag; click tests the same delete control
+    # after the synthetic gesture (some Chromium builds suppress its trailing tap).
+    m.locator('#deleteBox').click()
+    assert m.locator('.region-card').count() == count, errors
     m.locator('#regionList button[data-region]').first.tap()
     snap(m, 'mobile-edit')
     m.locator('#red').tap()
@@ -276,16 +298,13 @@ def run(browser, args):
         for (const x of [45,805]) {
           ctx.fillStyle='#111';
           for (let y=130;y<760;y+=93) ctx.fillText('Problem 2: Find the height or the area of the figure.',x,y);
-          ctx.strokeStyle='#f00'; ctx.lineWidth=5; ctx.beginPath();
-          ctx.moveTo(x+580,701); ctx.lineTo(x+630,753);
-          ctx.moveTo(x+630,701); ctx.lineTo(x+580,753); ctx.stroke();
         }
         return c.toDataURL().split(',')[1];
     }""")
     sample = {'name':'two-cols.png','mimeType':'image/png','buffer':base64.b64decode(two_cols)}
     attach(q, '#upload', [sample, sample])
     assert q.locator('#paperImg canvas').count() == 2
-    assert q.locator('#regionList .region-card').count() == 2
+    assert q.locator('#regionList .region-card').count() >= 6
     assert q.locator('#total').text_content() == '0'
     assert q.locator('#batchAdd').is_disabled()
     q.locator('#stackWidth').click()
@@ -293,8 +312,42 @@ def run(browser, args):
     assert q.locator('#paperImg canvas').evaluate('c => [c.width,c.height]') == [1500,900]
     q.locator('#stackWidth').click()
     assert q.locator('#paperImg canvas').count() == 2
+    q.locator('#stackWidth').click()  # view original as one canvas while exercising frame drag
+    initial = q.locator('.region-card').count()
+    q.locator('#addBox').click()
+    drag(q,'#paperImg canvas',(.12,.43),(.44,.56))
+    assert q.locator('.region-card').count() == initial + 1
+    q.locator('#deleteBox').click()
+    q.wait_for_function('n => document.querySelectorAll(".region-card").length === n',arg=initial)
+    q.locator('#regionList button[data-region]').first.click()
+    before = int(q.locator('#y').input_value())
+    before_h = int(q.locator('#h').input_value())
+    frame = q.locator('.paper-frame.selected')
+    frame.scroll_into_view_if_needed()
+    r = frame.bounding_box()
+    q.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
+    q.mouse.down()
+    q.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2+18,steps=3)
+    q.mouse.up()
+    assert int(q.locator('#y').input_value()) > before
+    handle = q.locator('.paper-frame.selected [data-handle=se]')
+    handle.scroll_into_view_if_needed()
+    r = handle.bounding_box()
+    q.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2)
+    q.mouse.down()
+    q.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2+12,steps=3)
+    q.mouse.up()
+    assert int(q.locator('#h').input_value()) > before_h
+    q.locator('#text').fill(r'第一题 $\frac{2}{3}$')
+    q.locator('#answer').fill(r'$$x^2 + 1$$')
+    q.locator('#mathPreview').click()
+    q.wait_for_selector('#mathSample .katex')
+    q.locator('#regionList select').first.select_option('wrong')
+    q.locator('#regionList select').nth(2).select_option('correct')
+    assert q.locator('#regionList input').nth(2).is_disabled()
     q.locator('#regionList input').first.check()
     q.locator('#pages button').nth(1).click()
+    q.locator('#regionList select').nth(1).select_option('wrong')
     q.locator('#regionList input').nth(1).check()
     q.locator('#text').fill('Unrelated draft, which must not be discarded by a batch save.')
     q.locator('#batchAdd').click()
@@ -310,8 +363,19 @@ def run(browser, args):
     assert q.locator('#paperImg canvas').count() == 2
     assert q.locator('#regionList input').nth(1).is_disabled()
     assert q.locator('#total').text_content() == '2'
-    snap(q, 'v2-double-column')
+    snap(q, 'v3-double-column')
     q.locator('#finish').click()
+    q.locator('#toBank').click()
+    assert q.locator('.card').count() == 2
+    q.locator('#all').click()
+    q.locator('#toExam').click()
+    q.locator('#useText').check()
+    q.locator('#solutions').check()
+    assert q.locator('#sheet .katex').count() == 2
+    q.emulate_media(media='print')
+    assert q.pdf(prefer_css_page_size=True).startswith(b'%PDF')
+    q.emulate_media(media='screen')
+    q.locator('#toIn').click()
     sideways = q.evaluate("""() => {
         const c = document.createElement('canvas');
         c.width=900; c.height=1250;
@@ -335,7 +399,7 @@ def run(browser, args):
     attach(q, '#upload', {'name':'sideways.png','mimeType':'image/png','buffer':base64.b64decode(sideways)})
     assert '已自动转正' in q.locator('#orientation').text_content(), q.locator('#orientation').text_content()
     assert q.locator('#paperImg canvas').evaluate('c => [c.width,c.height]') == [900,1250]
-    print('OK: portrait preview of a landscape two-column sheet, sideways auto-correction, manual undo, batch review', flush=True)
+    print('OK: portrait preview of a landscape two-column sheet, sideways auto-correction, manual undo, batch review with no red ink, persisted edits and printed formulas', flush=True)
     assert not errors, errors
     q.context.close()
     p.context.close()

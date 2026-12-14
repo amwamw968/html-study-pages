@@ -9,6 +9,7 @@
   <script defer src="./qrcode.min.js"></script>
   <script defer src="./image.js"></script>
   <script defer src="./store.js"></script>
+  <script defer src="./math.js"></script>
   <script defer src="./mistakes.js"></script>
 </head>
 <body>
@@ -70,7 +71,7 @@
         <div class="columns">
           <section class="box" id="finder">
             <div class="line spread">
-              <h2>自动找错题</h2>
+              <h2>① 分题和校正</h2>
               <div class="line">
                 <button hidden id="stackWidth">并排看原卷</button>
                 <button id="rotateLeft" aria-label="向左旋转 90 度">↶ 90°</button>
@@ -82,22 +83,34 @@
               <label id="dividerLabel" hidden>中缝位置 <input type="range" id="divider" min="35" max="65" value="50"></label>
               <button hidden id="resetOrientation">恢复导入方向</button>
             </div>
-            <p>自动定位疑似批改的位置，尝试匹配到所在题目。请核对，或在试卷上手动画框。</p>
-            <div class="line" id="regions"></div>
-            <div class="candidates" id="candidates" hidden>
-              <div id="regionList" aria-label="本页候选错题"></div>
-              <div class="line spread">
-                <button id="selectPage">勾选本页较强候选</button>
-                <button id="batchAdd" class="primary">确认并保存已勾选</button>
-              </div>
-              <p id="batchSummary" role="status"></p>
+            <p>整页分题不依赖批改痕迹。点选题框后可拖动、拉角；点「新增题框」后在空白处或覆盖现有题框拖画。</p>
+            <div class="line tools-bar">
+              <label>分题版式<select id="segmentMode"><option value="auto">自动</option><option value="one">单栏</option><option value="two">双栏</option></select></label>
+              <button id="segment">重新分题</button>
+              <button id="refine">用文字识别精分</button>
+              <button id="addBox" aria-pressed="false">＋ 新增题框</button>
+              <button id="deleteBox" disabled>删除当前框</button>
+              <button id="editJump" disabled>编辑当前题</button>
+              <button id="reviewJump" disabled>去判定列表 ↓</button>
             </div>
+            <p id="segmentStatus" role="status"></p>
+            <div class="line" id="regions"></div>
             <div id="stage">
               <div id="paperImg"></div>
             </div>
+            <div class="candidates" id="candidates" hidden>
+              <h2>② 判定并入库</h2>
+              <p>批改痕迹只供参考。逐题标为错题、非错题或待确认；只有勾选的已确认错题才可批量入库。</p>
+              <div id="regionList" aria-label="本页题框"></div>
+              <div class="line spread">
+                <button id="selectPage">勾选本页已确认错题</button>
+                <button id="batchAdd" class="primary">批量入库</button>
+              </div>
+              <p id="batchSummary" role="status"></p>
+            </div>
             <details>
               <summary>修正选区（原卷像素）</summary>
-              <p>正在查看候选时，应用会更新该候选的范围，也会用于批量入库。</p>
+              <p>应用会更新当前题框；没有选中题框时会新增。也可直接拖动或拉角。</p>
               <div class="line">
                 <label>左<input id="x" type="number" min="0" value="0"></label>
                 <label>上<input id="y" type="number" min="0" value="0"></label>
@@ -122,6 +135,7 @@
                 <button id="compare" aria-pressed="false">对照原图</button>
                 <button id="revert">还原原图</button>
               </div>
+              <label id="verdictLabel">错题判定<select id="verdict"><option value="pending">待确认</option><option value="wrong">错题</option><option value="correct">非错题</option></select></label>
               <p class="cleanup-warning">红字、蓝字和彩色图形可能一起被清掉。请对照原图，必要时关闭相应颜色。黑笔与印刷重叠时，先保留原图，再手动调整。</p>
               <div class="line">
                 <button id="erase" aria-pressed="false">手动擦除</button>
@@ -145,13 +159,16 @@
               </div>
               <textarea id="text" rows="3" maxlength="20000" placeholder="含数学公式、分数、图形时以题图为准。识别结果请校对。"></textarea>
               <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000"></textarea></label>
+              <p class="formula-note">公式可输入 <code>$x^2$</code> 或 <code>$$\frac{1}{2}$$</code>。OCR 不是可靠的公式转写，图形和复杂公式建议保留题图。</p>
+              <button id="mathPreview" aria-expanded="false">预览题干与答案公式</button>
+              <div hidden id="mathSample" class="formula-preview" aria-live="polite"></div>
               <button id="save" class="primary large">确认错题并入库</button>
             </div>
           </section>
         </div>
       </div>
       <footer id="intakeTips">
-        <strong>导入即自动转正、找错题、清笔迹 → 人工核对入库 → 重组打印</strong>
+        <strong>整页分题与修正 → 人工判定错题 → 清理入库 → 重组打印</strong>
         <p>照片在本机处理。PDF 和文字识别需联网下载引擎，不上传试卷。整卷不会自动保存，关闭页面前请先确认要留的题目。</p>
       </footer>
     </section>
@@ -204,7 +221,7 @@
         <label><input type="checkbox" id="useText"> 优先用文字替代题图</label>
         <label><input type="checkbox" id="solutions"> 卷末附答案</label>
       </div>
-      <p>用上下箭头调序。缺少题目文字时仍使用题图。建议选择 A4 纵向，关闭浏览器页眉页脚。</p>
+      <p>用上下箭头调序。缺少题目文字或公式无法排版时，优先用题图。建议选择 A4 纵向，关闭浏览器页眉页脚。</p>
       <div id="sheet"></div>
     </section>
   </main>

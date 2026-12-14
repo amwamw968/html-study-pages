@@ -423,6 +423,145 @@
     }).slice(0,32);
   }
 
+  // Position-based paper segmentation. Coordinates are on the oriented original
+  // canvas. Printed question blocks and coloured marking hints are independent.
+  const median = xs => xs.length ? [...xs].sort((a,b)=>a-b)[Math.floor(xs.length/2)] : 0;
+  const MAX_QUESTIONS = 64;
+
+  function paperMask({w,h,d}) {
+    const cell=34, cols=Math.ceil(w/cell), rows=Math.ceil(h/cell);
+    const bg=new Uint8Array(cols*rows), values=new Uint8Array(w*h), mask=new Uint8Array(w*h);
+    for(let i=0,j=0;i<values.length;i++,j+=4)values[i]=luma(d[j],d[j+1],d[j+2]);
+    for(let a=0;a<rows;a++)for(let b=0;b<cols;b++){
+      const chunk=[];
+      for(let y=a*cell;y<Math.min(h,(a+1)*cell);y+=4)
+        for(let x=b*cell;x<Math.min(w,(b+1)*cell);x+=4)chunk.push(values[y*w+x]);
+      chunk.sort((p,q)=>p-q);
+      bg[a*cols+b]=chunk[Math.floor(chunk.length*.82)];
+    }
+    for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+      const i=y*w+x,j=i*4,v=values[i],r=d[j],g=d[j+1],b=d[j+2];
+      const paper=bg[Math.floor(y/cell)*cols+Math.floor(x/cell)];
+      if(v<198 && paper-v>Math.max(20,paper*.126) &&
+          Math.max(r,g,b)-Math.min(r,g,b)<47)mask[i]=1;
+    }
+    return mask;
+  }
+
+  function laneRows(mask,w,h,a,b) {
+    const width=b-a, gray=new Uint32Array(h), min=new Uint32Array(h).fill(b), max=new Int32Array(h).fill(-1);
+    let ink=0;
+    const margin=Math.max(2,Math.round(width*.018));
+    for(let y=2;y<h-2;y++){
+      for(let x=a+margin;x<b-margin;x++){
+        if(!mask[y*w+x])continue;
+        gray[y]++; min[y]=Math.min(min[y],x);max[y]=x;
+      }
+      if(gray[y]>.61*width)gray[y]=0; // horizontal borders are not printed lines
+      ink+=gray[y];
+    }
+    const lines=bands(gray,Math.max(2,width*.009),2).map(({start,end})=>{
+      let x0=b,x1=-1,amount=0;
+      for(let y=start;y<=end;y++){x0=Math.min(x0,min[y]);x1=Math.max(x1,max[y]);amount+=gray[y];}
+      return {start,end,x0,x1,amount};
+    }).filter(row=>row.amount>width*.025 && row.x1-row.x0>=Math.max(5,width*.027) && row.end-row.start>=2);
+    return {a,b,lines,ink};
+  }
+
+  function paperLayout(canvas, requested) {
+    const sm=sample(canvas,920),{w,h}=sm,mask=paperMask(sm);
+    let gutter=requested==='one'?null:splitColumn(sm);
+    if(requested==='two' && gutter==null)gutter=Math.floor(w/2);
+    let lanes;
+    if(gutter!=null){
+      lanes=[laneRows(mask,w,h,0,gutter),laneRows(mask,w,h,gutter,w)];
+      const enough=lanes.every(lane=>lane.lines.filter(row=>row.x1-row.x0>(lane.b-lane.a)*.17).length>=2);
+      if(requested!=='two' && !enough)gutter=null;
+    }
+    if(gutter==null)lanes=[laneRows(mask,w,h,0,w)];
+    const xTo = v=>clamp(Math.round(v*sm.sx),0,canvas.width);
+    const yTo = v=>clamp(Math.round(v*sm.sy),0,canvas.height);
+    return {lanes,mode:gutter==null?'one':'two',gutter:gutter==null?null:xTo(gutter),width:w,height:h,xTo,yTo,canvas};
+  }
+
+  function visualBlocks(lane, layout) {
+    const {height:h,xTo,yTo}=layout, {a,b,lines,ink}=lane, width=b-a;
+    if(ink<Math.max(32,h*width*.00023) || !lines.length)return [];
+    const size=median(lines.filter(l=>l.end-l.start<h*.055).map(l=>l.end-l.start+1))||7;
+    const gaps=lines.slice(1).map((next,i)=>next.start-lines[i].end-1).filter(n=>n>=2);
+    const steady=median(gaps.filter(n=>n<=Math.min(size*2.55,h*.046)))||size*.56;
+    const gapLimit=Math.max(size*.57,steady*1.8,h*.011);
+    const steps=lines.slice(1).map((n,i)=>n.start-lines[i].start)
+      .filter(n=>n>size*1.15&&n<size*2.65);
+    const leading=steps.length>=2?median(steps):0;
+    const groups=[];
+    for(const line of lines){
+      const last=groups[groups.length-1];
+      // A short line can fall below the ink threshold. Do not split a prompt
+      // at exactly one missing baseline when other rows establish the spacing.
+      const missingLine=last&&leading>0&&Math.abs(line.start-last.baseline-leading*2)<Math.max(2.5,leading*.115)&&
+        Math.abs(line.x0-last.left)<width*.055;
+      if(last&&(line.start-last.end<=gapLimit+1||missingLine)){
+        last.end=line.end;last.baseline=line.start;last.right=Math.max(last.right,line.x1);last.left=Math.min(last.left,line.x0);
+        continue;
+      }
+      groups.push({start:line.start,end:line.end,left:line.x0,right:line.x1,baseline:line.start});
+    }
+    if(groups.length>=2) {
+      const title=groups[0], next=groups[1];
+      const centred=title.left>a+width*.16 && title.right<b-width*.10 &&
+        (title.end-title.start>size*1.2 || next.left<title.left-width*.19);
+      const spanning=layout.mode==='two' && next.start-title.end>size*1.28 &&
+        (a===0 ? title.left>a+width*.53 && title.right>b-width*.08
+               : title.left<a+width*.08 && title.right<b-width*.46);
+      if(title.start<h*.145 && (centred||spanning))groups.shift();
+    }
+    if(groups.length>1){
+      const last=groups[groups.length-1];
+      if(last.start>h*.935&&last.right-last.left<width*.135 && (last.left+last.right)/2>a+width*.35 &&
+          (last.left+last.right)/2<a+width*.65)groups.pop();
+    }
+    return groups.map((q,i)=>{
+      const prev=groups[i-1],next=groups[i+1];
+      const padding=Math.max(4,Math.round(size*.42));
+      const top=Math.max(0,q.start-padding,prev?Math.floor((prev.end+q.start)/2):0);
+      const bottom=Math.min(h,q.end+Math.max(padding,size*.72),next?Math.ceil((next.start+q.end)/2):h);
+      return {x:xTo(a), y:yTo(top), w:xTo(b)-xTo(a), h:yTo(bottom)-yTo(top),
+        number:'',source:'layout',confidence:.43,reason:'根据正文和留白分块，可能含多个小题或漏掉随题图形',marks:[]};
+    }).filter(q=>q.h>2 && q.w>2);
+  }
+
+  function markingHints(canvas, items) {
+    for (const {kind,confidence,reason,mark} of suggestRegions(canvas)) {
+      if(!mark)continue;
+      const x=mark.x+mark.w/2,y=mark.y+mark.h/2;
+      let best=null, distance=Infinity;
+      for(const q of items){
+        if(x<q.x || x>=q.x+q.w)continue;
+        const dy=Math.max(q.y-y,y-q.y-q.h,0);
+        if(dy<=Math.min(mark.h*.64,canvas.height*.018)&&dy<distance){best=q;distance=dy;}
+      }
+      if(best)best.marks.push({kind,confidence,reason,mark});
+    }
+  }
+
+  function finishPaper(paper, questions, warnings=[]) {
+    if(questions.length>MAX_QUESTIONS){
+      questions=questions.slice(0,MAX_QUESTIONS);
+      warnings.push('此页候选过多，仅显示前 64 个；请切换栏数或手动补框。');
+    }
+    if(!questions.length)warnings.push('未找到足够清楚的印刷题块。若不是空白页，请用精分或手动框选。');
+    markingHints(paper.canvas,questions);
+    return {questions,warnings,mode:paper.mode,gutter:paper.gutter};
+  }
+
+  function suggestQuestionRegions(canvas,{mode='auto'}={}) {
+    const paper=paperLayout(canvas,mode);
+    const result=paper.lanes.flatMap(lane=>visualBlocks(lane,paper));
+    const warnings=result.length?['按版面分题，不识别题号。请核对相邻题目、图表与空白作答区。']:[];
+    return finishPaper(paper,result,warnings);
+  }
+
   // Optional engines are loaded on demand. Digests pin all code and models;
   // blob URLs keep workers same-origin. The browser can reuse its HTTP cache.
   const npm = 'https://cdn.jsdelivr.net/npm/';
@@ -553,7 +692,11 @@
     const lines=bands(projection,Math.max(3,nw*.008),3).filter(g=>g.end-g.start>=3);
     const psm=mode==='line' ? '7' : mode==='question' ? '6' :
       lines.length===1 && nw>nh*1.5 ? '7' : mode==='auto' && (nh>nw*1.1 || findGutter(canvas)) ? '3' : '6';
-    return {canvas:out,psm,angle};
+    const toOriginal=(x,y)=>{
+      const dx=(x-nw/2)/up,dy=(y-nh/2)/up;
+      return {x:canvas.width/2+dx*Math.cos(a)+dy*Math.sin(a),y:canvas.height/2-dx*Math.sin(a)+dy*Math.cos(a)};
+    };
+    return {canvas:out,psm,angle,toOriginal};
   }
 
   const normalizeOCR = text => text
@@ -572,7 +715,135 @@
     return modelAssets;
   }
 
-  async function recognize(canvas, onProgress = noop, {mode='auto'}={}) {
+  function questionAnchor(text, loose=false) {
+    const line = String(text ?? '').normalize('NFKC').replace(/^[\s·•●]+/u,'').trim();
+    let m = /^(?:第\s*(\d{1,3}|[一二三四五六七八九十百]{1,5})\s*题|(?:[Qq]\s*)?(\d{1,3})\s*(?:[、:)]|\.(?!\d)))/u.exec(line);
+    if(m)return {number:m[1]||m[2],form:'main'};
+    m = /^\(\s*(\d{1,3})\s*\)/u.exec(line);
+    if(m)return {number:m[1],form:'sub'};
+    if(loose) {
+      m=/^(\d{1,3})\s+\p{Script=Han}/u.exec(line);
+      if(m)return {number:m[1],form:'loose'};
+    }
+    return null;
+  }
+
+  function ocrLines(data,toOriginal,offsetX,canvas) {
+    const all=(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(para=>para.lines||[]));
+    return all.flatMap(line=>{
+      if(!line.bbox||!String(line.text||'').trim())return [];
+      const {x0,y0,x1,y1}=line.bbox;
+      if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)return [];
+      const points=[toOriginal(x0,y0),toOriginal(x1,y0),toOriginal(x0,y1),toOriginal(x1,y1)];
+      return [{x0:Math.floor(Math.min(...points.map(p=>p.x)))+offsetX,
+        x1:Math.ceil(Math.max(...points.map(p=>p.x)))+offsetX,
+        y0:clamp(Math.floor(Math.min(...points.map(p=>p.y))),0,canvas.height-1),
+        y1:clamp(Math.ceil(Math.max(...points.map(p=>p.y))),1,canvas.height),
+        text:line.text,confidence:Number(line.confidence)||0}];
+    }).sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
+  }
+
+  function preciseBlocks(lines,visual,lane,paper) {
+    const a=paper.xTo(lane.a),b=paper.xTo(lane.b),width=b-a,h=paper.canvas.height;
+    const readingHeight=median(lines.map(l=>l.y1-l.y0).filter(h=>h>=4))||10;
+    const starts=lines.filter(l=>l.x1-l.x0>width*.075).map(l=>l.x0).sort((p,q)=>p-q);
+    const margin=starts[Math.floor(starts.length*.18)]??a;
+    const detected=lines.flatMap((l,i)=>{
+      if(l.x0>Math.min(a+width*.34,margin+width*.13) || l.y1-l.y0<3 || l.confidence<30)return [];
+      const mark=questionAnchor(l.text,true);
+      return mark?[{...l,...mark,i}]:[];
+    });
+    const main=detected.filter(v=>v.form==='main'), sub=detected.filter(v=>v.form==='sub');
+    const loose=detected.filter(v=>v.form==='loose');
+    const anchors=main.length ? main : sub.length>=2 ? sub : loose.length>=2 ? loose : [];
+    if (main.length>=2) {
+      for(const hint of loose){
+        const neighbours=main.filter(v=>Math.abs(v.x0-hint.x0)<width*.065);
+        if(hint.confidence>=66 && neighbours.some(v=>Math.abs(+v.number-(+hint.number))===1))
+          anchors.push(hint);
+      }
+    }
+    anchors.sort((p,q)=>p.y0-q.y0||p.x0-q.x0);
+    const unique=anchors.filter((l,i)=>i===0||l.y0-anchors[i-1].y0>=Math.max(3,readingHeight*.38));
+    const assigned=new Set();
+    const scored=unique.map((anchor,index)=>{
+      const next=unique[index+1], prev=unique[index-1];
+      const near=visual.findIndex(v=>anchor.y0+readingHeight*.45>=v.y-3 && anchor.y0<v.y+v.h+4);
+      const own=visual[near], padding=Math.max(3,Math.round(readingHeight*.27));
+      if(own)assigned.add(near);
+      let top=anchor.y0-padding;
+      if(own&&anchor.y0-own.y<readingHeight*.86)top=Math.min(own.y,top);
+      if(prev)top=Math.max(top,Math.round((prev.y1+anchor.y0)/2));
+      let bottom=Math.max(anchor.y1+padding, own?own.y+own.h:anchor.y1+readingHeight*1.8);
+      // Expand to include text on spatially close lines, but leave separate
+      // unnumbered groups available as their own (lower confidence) candidates.
+      for(let k=anchor.i+1;k<lines.length;k++){
+        const line=lines[k];
+        if(next&&line.y0>=next.y0-2)break;
+        if(line.y0>bottom+readingHeight*.72 || line.y0-anchor.y0>h*.38)break;
+        if(/^\s*[一二三四五六七八九十]+\s*[、.．]\s*(?:填空|计算|判断|解答|选择|应用|操作|看图|口算|附加)/u.test(line.text))break;
+        bottom=Math.max(bottom,line.y1+padding);
+      }
+      if(next){
+        const before=lines.slice(anchor.i+1,next.i).filter(l=>l.y1<=next.y0).pop();
+        bottom=Math.min(bottom,Math.max(anchor.y1,Math.round(((before||anchor).y1+next.y0)/2)));
+      }
+      top=clamp(top,0,h-2);bottom=clamp(Math.round(bottom),top+2,h);
+      return {x:a,y:top,w:width,h:bottom-top,number:anchor.number,source:'ocr',marks:[],
+        confidence:anchor.form==='main'?(anchor.confidence>=70?.85:.70):.59,
+        reason:anchor.form==='main'?'识别到题首编号，结合正文位置分题':'按重复出现的编号格式定位；请核对是否为小题'};
+    });
+    visual.forEach((current,i)=>{
+      if(assigned.has(i))return;
+      const first=unique[0];
+      const headerish=lines.filter(l=>l.y0>=current.y-3&&l.y1<=current.y+current.h+4);
+      if(first && current.y+current.h<first.y0 && current.y<h*.18&&headerish.length &&
+          headerish.every(l=>l.x0>a+width*.13||/^(?:小学|数学|练习|[一二三四五六七八九十]+\s*[.．、]|班级|姓名|命题)/u.test(l.text.trim())))return;
+      const covered=scored.some(q=>Math.min(q.y+q.h,current.y+current.h)-Math.max(q.y,current.y)>Math.min(current.h,q.h)*.56);
+      if(!covered)scored.push(current);
+    });
+    return scored.sort((p,q)=>p.y-q.y);
+  }
+
+  async function segmentPaper(canvas,onProgress=noop,{mode='auto'}={}) {
+    const paper=paperLayout(canvas,mode);
+    const visual=paper.lanes.map(lane=>visualBlocks(lane,paper));
+    if(!visual.some(xs=>xs.length))return finishPaper(paper,[]);
+    let precise;
+    try {
+      precise=await withOCR(onProgress, async (engine,run)=>{
+        const out=[];
+        for(let i=0;i<paper.lanes.length;i++){
+          const lane=paper.lanes[i],x=paper.xTo(lane.a),w=paper.xTo(lane.b)-x;
+          if(!visual[i].length)continue;
+          onProgress(paper.lanes.length>1?'本地识别第 '+(i+1)+' 栏的题号和位置…':'本地识别题号和位置…');
+          const src=crop(canvas,{x,y:0,w,h:canvas.height});
+          let pre;
+          try {
+            pre=prepareOCR(src,'question');
+            await run(engine.setParameters({tessedit_pageseg_mode:'6',user_defined_dpi:'300'}));
+            const result=await run(engine.recognize(pre.canvas, {}, {blocks:true,text:true}));
+            const lines=ocrLines(result.data,pre.toOriginal,x,canvas);
+            out.push(...preciseBlocks(lines,visual[i],lane,paper));
+          } finally {
+            src.width=src.height=0;
+            if(pre)pre.canvas.width=pre.canvas.height=0;
+          }
+        }
+        return out;
+      });
+    } catch {
+      return finishPaper(paper,visual.flat(),['本地文字识别未完成，已保留按版面生成的题块。可重试精分或手动核对。']);
+    }
+    const numbered=precise.filter(q=>q.source==='ocr');
+    const warnings=[];
+    if(!numbered.length)warnings.push('未识别到可靠题号，已保留版面题块。可手动标注题号。');
+    if(numbered.length>0 && numbered.length<precise.length)warnings.push('部分题目未读到题号，已保留为版面题块。');
+    if(new Set(numbered.map(q=>q.number)).size<numbered.length)warnings.push('本页有重复识别题号，已保留各自位置，请核对。');
+    return finishPaper(paper,precise,warnings);
+  }
+
+  async function withOCR(onProgress, task) {
     onProgress('正在准备高精度中英文识别（首次约 33 MB，本机处理）…');
     const [main, worker, core, zh, en] = await getOCRAssets();
     const mainURL = scriptURL(main), workerURL = scriptURL(worker), coreURL = scriptURL(core);
@@ -601,17 +872,7 @@
         ready.then(late => late.terminate(), noop);
         throw error;
       }
-      onProgress('正在校正倾斜、增强印刷文字对比…');
-      const prepared=prepareOCR(canvas,mode);
-      try {
-        await Promise.race([engine.setParameters({tessedit_pageseg_mode:prepared.psm,user_defined_dpi:'300'}),timeout]);
-        const main=await Promise.race([engine.recognize(prepared.canvas),timeout]);
-        if(main.data.confidence>=74 && main.data.text.trim())return normalizeOCR(main.data.text);
-        onProgress('正在用原图复核低置信度内容…');
-        const alternate=await Promise.race([engine.recognize(canvas),timeout]);
-        const value=alternate.data.confidence>main.data.confidence+3 || !main.data.text.trim() ? alternate : main;
-        return normalizeOCR(value.data.text);
-      } finally { prepared.canvas.width=prepared.canvas.height=0; }
+      return await Promise.race([task(engine,promise=>Promise.race([promise,timeout])),timeout]);
     } catch {
       throw Error('本地文字识别失败，请缩小选区或手动录入。');
     } finally {
@@ -621,5 +882,21 @@
     }
   }
 
-  window.MistakeImage = Object.freeze({loadFiles, crop, cleanMarks, erase, suggestRegions, recognize, rotate, detectOrientation, findGutter});
+  async function recognize(canvas, onProgress = noop, {mode='auto'}={}) {
+    return withOCR(onProgress, async (engine,run)=>{
+      onProgress('正在校正倾斜、增强印刷文字对比…');
+      const prepared=prepareOCR(canvas,mode);
+      try {
+        await run(engine.setParameters({tessedit_pageseg_mode:prepared.psm,user_defined_dpi:'300'}));
+        const main=await run(engine.recognize(prepared.canvas));
+        if(main.data.confidence>=74 && main.data.text.trim())return normalizeOCR(main.data.text);
+        onProgress('正在用原图复核低置信度内容…');
+        const alternate=await run(engine.recognize(canvas));
+        const value=alternate.data.confidence>main.data.confidence+3 || !main.data.text.trim() ? alternate : main;
+        return normalizeOCR(value.data.text);
+      } finally { prepared.canvas.width=prepared.canvas.height=0; }
+    });
+  }
+
+  window.MistakeImage = Object.freeze({loadFiles, crop, cleanMarks, erase, suggestRegions, recognize, rotate, detectOrientation, findGutter, suggestQuestionRegions, segmentPaper});
 })();

@@ -185,3 +185,36 @@ details .line { align-items: end; margin-top: 10px; }
 .paper-title:first-child { margin-top: 0; }
 
 .cleanup-warning { border-left: 4px solid var(--red); padding: 8px 10px; background: #fff4ec; color: var(--ink); }
+.tools-bar { align-items: end; }
+.tools-bar select { min-width: 82px; }
+#stage { touch-action: pan-y; cursor: default; }
+#stage.adding, #stage.adding canvas, .paper-frame { touch-action: none; }
+#stage.adding canvas { cursor: crosshair; }
+.paper-frame {
+  position: absolute; z-index: 1; border: 1.5px solid #0045ca;
+  background: #205dff11; color: #fff; cursor: move;
+}
+.paper-frame.selected { z-index: 2; border: 2px solid #02317b; background: #2048ff22; }
+.paper-frame[data-status=wrong] { border-color: #b73122; background: #ff998011; }
+.paper-frame[data-status=correct], .paper-frame[data-status=saved] { border-color: #36794b; background: #43a55607; }
+.paper-frame i { position: absolute; top: 0; left: 0; font: bold 12px/1.2 system-ui; background: #003caa; padding: 2px 4px; pointer-events: none; }
+.paper-frame[data-status=saved] { pointer-events: none; }
+.paper-frame [data-handle] { position: absolute; width: 25px; height: 25px; background: #fff; border: 2px solid #0045ca; border-radius: 50%; touch-action: none; }
+.paper-frame [data-handle=nw] { top: 0; left: 0; cursor: nwse-resize; }
+.paper-frame [data-handle=ne] { top: 0; right: 0; cursor: nesw-resize; }
+.paper-frame [data-handle=sw] { bottom: 0; left: 0; cursor: nesw-resize; }
+.paper-frame [data-handle=se] { bottom: 0; right: 0; cursor: nwse-resize; }
+.rect { box-shadow: none; z-index: 4; border: 2px dashed #002e8c; background: #1d66ff24; }
+.region-card select { width: 100%; }
+.region-card[data-active=true] { box-shadow: inset 0 0 0 2px var(--blue); }
+.region-card[data-status=saved] { background: #ebf4e9; }
+.formula-note { font-size: .82rem; }
+.formula-preview { background: #fffaf0; padding: 10px; border: 1px solid #c7c1b1; overflow-wrap: anywhere; white-space: pre-wrap; }
+.formula-preview > div { margin: 8px 0; }
+.formula-preview .katex-display, .prompt .katex-display, .keys .katex-display { overflow-x: auto; overflow-y: hidden; padding: .15em; }
+@media print {
+  .prompt .katex-display, .keys .katex-display { overflow: visible; }
+  .prompt .katex, .keys .katex { color: #000; }
+}
+
+button { touch-action: manipulation; }

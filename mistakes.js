@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const db = window.MistakeStore;
   const tools = window.MistakeImage;
+  const math = window.MistakeMath;
   const element = (name, text, cls) => {
     const node = document.createElement(name);
     if (text != null) node.textContent = text;
@@ -88,24 +89,55 @@
   const autoClean = Object.freeze({red:true, blue:true, pencil:true});
   const cleanup = () => Object.fromEntries(Object.keys(autoClean).map(id => [id, $(id).checked]));
   const release = canvas => { if (canvas) canvas.width = canvas.height = 0; };
-  const distinct = entry => !entry.saved;
-  const stronger = entry => !entry.saved && entry.confidence >= .6;
-  const selected = () => pages.flatMap((page, n) => page.regions.filter(r => r.checked && !r.saved)
+  const isUnread = r => !r.saved;
+  const ready = r => !r.saved && r.verdict === 'wrong';
+  const selected = () => pages.flatMap((page, n) => page.regions.filter(r => r.checked && ready(r))
     .map(region => ({page, n, region})));
-  const overlap = (a, b) => Math.max(0, Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
-    Math.max(0, Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
-  const nearlySame = (a, b) => {
-    const both = overlap(a, b);
-    return both / (a.w*a.h + b.w*b.h - both) >= .82;
-  };
+  const geom = ({x,y,w,h}) => ({x,y,w,h});
+  const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
   const sourceName = name => name.replace(/\.[^.]+$/, '').slice(0,240);
+  const labelOf = (page,r) => r.edits?.fields.questionNumber || r.number || String(page.regions.indexOf(r)+1);
   let sourceDefault = '';
-  function scan(page) {
+  function installRegions(page, result) {
+    const added = (result?.questions ?? []).slice(0,64);
+    const kept = page.regions?.filter(r => r.saved) || [];
+    function duplicates(a,b) {
+      const both = Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
+        Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+      return both / (a.w*a.h + b.w*b.h - both) >= .82;
+    }
+    page.regions = [...kept, ...added.filter(r =>
+      !kept.some(k => duplicates(k,r))).map(r => ({...r, verdict:'pending'}))];
+    page.note = result?.warnings?.join(' ') || '';
+  }
+  function scan(page, mode = 'auto') {
     page.gutter = tools.findGutter?.(page.canvas) || null;
-    const regions = tools.suggestRegions(page.canvas);
-    page.regions = regions.slice(0,24).map(region => ({
-      ...region, saved: (page.savedAreas || []).some(saved => nearlySame(saved,region))
-    }));
+    const result = tools.suggestQuestionRegions(page.canvas, {mode});
+    if (result.mode === 'two' && result.gutter) page.gutter = result.gutter;
+    installRegions(page,result);
+  }
+  function beginSegment(refine = false) {
+    const page = current();
+    if (!page || busy) return;
+    if ((dirty || page.regions.some(r => !r.saved && (r.edits || r.source === 'manual' || r.verdict !== 'pending'))) &&
+        !confirm('重新分题将替换本页未入库的题框及其编辑，继续吗？')) return;
+    run(async () => {
+      const mode = $('segmentMode').value;
+      const result = refine ? await tools.segmentPaper(page.canvas, progress, {mode}) : null;
+      if (refine && !result?.questions?.some(q => q.source === 'ocr') && page.regions.length) {
+        page.note = result?.warnings?.join(' ') || '没有读到可靠题号，现有题框与修改不变。';
+        updateSegmentStatus();
+        return '没有读到可用题号，已保留当前题框与编辑';
+      }
+      clearDraft();
+      page.active = null;
+      if (refine) {
+        if (result.mode === 'two' && result.gutter) page.gutter = result.gutter;
+        installRegions(page,result);
+      } else scan(page,mode);
+      openPage(index);
+      return page.regions.length ? '已更新题框，请逐题核对边界。' : '未能分题，可以手动画框。';
+    });
   }
   function picture(blob, alt) {
     const img = element('img');
@@ -149,7 +181,7 @@
       else b.removeAttribute('aria-current');
     }
     if (view === 'bank') cards();
-    if (view === 'exam') compose();
+    if (view === 'exam') showSheet();
     window.scrollTo(0, 0);
   }
 
@@ -176,13 +208,13 @@
       if (!draft) openPage(first);
       else { pageButtons(); updateBatch(); }
       const found = next.reduce((sum, page) => sum + page.regions.length, 0);
-      return '已分析 ' + next.length + ' 页，找到 ' + found + ' 处候选，请核对';
+      return '已处理 ' + next.length + ' 页，分出 ' + found + ' 个题框（尚未判为错题）';
     });
   }
   function pageButtons() {
     $('pages').replaceChildren(...pages.map((p, n) => {
       const b = button('第 ' + (n + 1) + ' 页' + (p.saved ? ' · ' + p.saved + ' 题' : ''), () => {
-        if (n !== index && discardOK()) openPage(n);
+        if (n !== index) { persistDraft(); openPage(n); }
       });
       b.setAttribute('aria-pressed', n === index);
       b.title = p.name;
@@ -190,25 +222,35 @@
     }));
   }
   function clearDraft() {
-    if (draft) {
-      for (const canvas of new Set([draft.working, draft.base, draft.original, draft.initial])) {
-        if (canvas) canvas.width = canvas.height = 0;
-      }
-    }
+    if (draft) for (const c of new Set([draft.working,draft.base,draft.original,draft.initial])) release(c);
     draft = null;
     dirty = false;
     $('draft').hidden = true;
     $('preview').replaceChildren();
+    $('mathSample').replaceChildren();
+    $('mathSample').hidden = true;
+    $('mathPreview').setAttribute('aria-expanded','false');
     mark(null);
     $('tip').hidden = false;
     for (const id of ['questionNumber','tags','text','answer']) $(id).value = '';
     setEraser(false);
   }
+  function fields() {
+    const data = Object.fromEntries(['source','questionNumber','tags','text','answer'].map(id => [id,$(id).value.trim()]));
+    data.pageNumber = $('pageNumber').valueAsNumber;
+    return data;
+  }
+  function persistDraft() {
+    if (dirty && draft?.rect && !draft.rect.saved) {
+      draft.rect.edits = {fields:fields(), colors:cleanup(), strokes:draft.strokes};
+      dirty = false;
+    }
+  }
   function openPage(n) {
     clearDraft();
     index = n;
     const page = current(), src = page.canvas;
-    renderPaper(page);
+    setAdd(false);
     pageButtons();
     if (!$('source').value || $('source').value === sourceDefault) {
       $('source').value = sourceDefault = sourceName(page.name);
@@ -219,80 +261,127 @@
       page.orientation?.applied ? '已自动转正（' + turn + '°），请核对。' :
         (page.orientation?.reason || '保留原方向，必要时手动旋转。')) +
       (page.gutter ? ' 双栏可由左到右竖排查看。' : '');
-    const full = {x:0, y:0, w:src.width, h:src.height};
-    $('regions').replaceChildren(button('选整页', () => choose(full)));
-    if (!page.regions.length) $('regions').prepend('未找到可核对候选，请手动框选。 ');
+    updateSegmentStatus();
+    const full = {x:0,y:0,w:src.width,h:src.height};
+    $('regions').replaceChildren(button('整页作为一题', () => addRegion(full)));
+    if (!page.regions.length) $('regions').prepend('未能确定题目边界，请画框。 ');
     rectFields(full);
+    renderPaper(page);
     renderRegions();
-    const first = page.regions.find(distinct);
-    if (first) choose(first, false);
+    const first = page.regions.includes(page.active) && !page.active.saved ? page.active : page.regions.find(isUnread);
+    if (first) choose(first,false);
+  }
+  function updateSegmentStatus() {
+    const page = current();
+    $('segmentStatus').textContent = page.regions.length + ' 个题框。' + (page.note ? ' ' + page.note : '');
   }
   function updateBatch() {
     const n = selected().length;
     $('batchAdd').disabled = !n;
-    $('selectPage').disabled = !current()?.regions.some(stronger);
+    $('selectPage').disabled = !current()?.regions.some(ready);
+    $('reviewJump').disabled = !current()?.regions.length && !n;
     $('candidates').hidden = !current()?.regions.length && !n;
-    $('batchSummary').textContent = '共勾选 ' + n + ' 题（含其他页）。较弱候选须逐题勾选，核对后再确认入库。';
+    $('batchSummary').textContent = '已勾选 ' + n + ' 道错题（含其他页）。待确认和非错题不会入库。';
   }
   function thumbnail(page, region) {
-    const before = tools.crop(page.canvas, region);
-    const after = tools.cleanMarks(before, autoClean);
     const c = element('canvas');
-    const scale = Math.min(1, 240 / Math.max(after.width,after.height));
-    c.width = Math.max(1,Math.round(after.width * scale));
-    c.height = Math.max(1,Math.round(after.height * scale));
-    c.getContext('2d').drawImage(after,0,0,c.width,c.height);
-    release(before);
-    release(after);
-    return c;
+    const scale = Math.min(1, 240 / Math.max(region.w,region.h));
+    c.width = Math.max(1,Math.round(region.w * scale));
+    c.height = Math.max(1,Math.round(region.h * scale));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(page.canvas,region.x,region.y,region.w,region.h,0,0,c.width,c.height);
+    const result = tools.cleanMarks(c, region.edits?.colors || autoClean);
+    if (region.edits?.strokes.length) tools.erase(result, region.edits.strokes.map(s => ({
+      size:s.size * scale, points:s.points.map(p=>({x:p.x*scale,y:p.y*scale}))
+    })));
+    release(c);
+    return result;
+  }
+  function setVerdict(region, value) {
+    if (!region || region.saved) return;
+    region.verdict = value;
+    if (value !== 'wrong') region.checked = false;
+    if (draft?.rect === region) $('verdict').value = value;
+    refreshReview();
+  }
+  function refreshReview() {
+    for (const card of $('regionList').children) {
+      const r = current().regions[+card.dataset.box];
+      if (!r) continue;
+      const [verdict,check] = [card.querySelector('select'),card.querySelector('input')];
+      verdict.value = r.verdict;
+      check.disabled = !ready(r);
+      check.checked = !!r.checked && ready(r);
+      card.dataset.status = r.saved ? 'saved' : r.verdict;
+      card.dataset.active = draft?.rect === r;
+    }
+    $('deleteBox').disabled = $('editJump').disabled = !draft?.rect || !!draft.rect.saved;
+    $('save').disabled = draft?.rect?.verdict === 'correct';
+    updateBatch();
+    renderFrames();
   }
   function renderRegions() {
     const page = current();
     const cards = page.regions.map((region, i) => {
       const box = element('div', null, 'region-card');
-      const details = button('候选 ' + (i+1), () => choose(region));
+      box.dataset.box = i;
+      const details = button('第 ' + labelOf(page,region) + ' 题框', () => choose(region));
       details.dataset.region = i;
-      const check = element('input');
+      details.disabled = !!region.saved;
+      const check = element('input'), verdict = element('select');
       check.type = 'checkbox';
-      check.disabled = region.saved;
-      check.checked = !!region.checked && !region.saved;
-      check.onchange = () => { region.checked = check.checked; updateBatch(); };
-      const label = element('label');
-      label.append(check, region.saved ? ' 已入库' : ' 确认为错题');
-      const strength = Number.isFinite(region.confidence) ? ' · 匹配强度 ' +
-        Math.round(Math.min(1,Math.max(0,region.confidence))*100) + '/100' : '';
-      box.append(details, thumbnail(page,region),
-        element('p', (region.reason || '检测到彩色批改') + strength), label);
+      check.onchange = () => { region.checked = check.checked && ready(region); updateBatch(); };
+      const label = element('label'), kind = element('label','人工判定');
+      verdict.append(new Option('待确认','pending'),new Option('错题','wrong'),new Option('非错题','correct'));
+      verdict.disabled = !!region.saved;
+      verdict.onchange = () => setVerdict(region,verdict.value);
+      kind.append(verdict);
+      label.append(check, region.saved ? ' 已入库' : ' 加入批量');
+      const evidence = region.marks?.map(m => m.reason || m.kind).filter(Boolean).join('；');
+      const note = region.source === 'manual' ? '手动框选' :
+        region.source === 'ocr' ? '按题号分题，仍请核对' : '按版面分题，仍请核对';
+      box.append(details, thumbnail(page,region), element('p', note),
+        element('p', evidence ? '批改线索：' + evidence : '未发现明确批改线索'), kind, label);
       return box;
     });
     for (const c of $('regionList').querySelectorAll('canvas')) release(c);
     $('regionList').replaceChildren(...cards);
-    updateBatch();
+    updateSegmentStatus();
+    refreshReview();
+  }
+  function rotatePoint(x,y,w,h,angle) {
+    return angle === 90 ? {x:h-y,y:x} : angle === 270 ? {x:y,y:w-x} : {x:w-x,y:h-y};
   }
   function rotate(angle) {
     const page = current();
-    if (!page || !discardOK()) return;
-    if (page.regions.some(r => r.checked && !r.saved) &&
-        !confirm('旋转后会重新找题，并重置本页勾选，继续吗？')) return;
+    if (!page || busy) return;
+    persistDraft();
     run(async () => {
       const from = page.canvas;
-      page.canvas = tools.rotate(from, angle);
-      const clockwise = ((angle % 360) + 360) % 360;
-      page.savedAreas = (page.savedAreas || []).map(r => clockwise === 90 ?
-        {x:from.height-r.y-r.h, y:r.x, w:r.h, h:r.w} : clockwise === 270 ?
-        {x:r.y, y:from.width-r.x-r.w, w:r.h, h:r.w} :
-        {x:from.width-r.x-r.w,y:from.height-r.y-r.h,w:r.w,h:r.h});
+      page.canvas = tools.rotate(from,angle);
+      const turn = ((angle % 360) + 360) % 360;
+      for (const r of page.regions) {
+        const corners = [rotatePoint(r.x,r.y,from.width,from.height,turn),
+          rotatePoint(r.x+r.w,r.y+r.h,from.width,from.height,turn)];
+        if (r.edits) for (const stroke of r.edits.strokes) {
+          stroke.points = stroke.points.map(p => rotatePoint(p.x,p.y,r.w,r.h,turn));
+        }
+        Object.assign(r,{x:Math.min(corners[0].x,corners[1].x),y:Math.min(corners[0].y,corners[1].y),
+          w:Math.abs(corners[0].x-corners[1].x),h:Math.abs(corners[0].y-corners[1].y)});
+      }
       if (from !== page.canvas) release(from);
       page.manualAngle = ((page.manualAngle ?? page.orientation?.angle ?? 0) + angle + 360) % 360;
       delete page.manualGutter;
       delete page.stack;
-      scan(page);
+      page.gutter = tools.findGutter?.(page.canvas) || null;
       openPage(index);
-      return '已调整方向并重新找题';
+      return '已调整方向，现有题框和判断保留';
     });
   }
   function finish() {
-    if (!confirm('结束本卷将清除未保存的选区和整卷预览，已入库的题目不受影响。继续吗？')) return;
+    if (!confirm('结束本卷会清除未保存的题框和整卷预览，已入库的题目不受影响。继续吗？')) return;
     clearDraft();
     for (const page of pages) { release(page.canvas); release(page.originalCanvas); }
     pages = [];
@@ -329,11 +418,12 @@
       const panel = element('div',null,'paper-panel'), mask = element('div',null,'rect');
       mask.hidden = true;
       if (stack) holder.append(element('strong', i === 1 ? '左栏' : '右栏', 'paper-title'));
-      panel.append(canvas,mask);
+      const frames=element('div',null,'frames');
+      panel.append(canvas,frames,mask);
       holder.append(panel);
-      parts.push({canvas, mask, x, w, owned:stack});
+      parts.push({canvas, mask, frames, panel, x, w, owned:stack});
     }
-    mark(draft?.rect);
+    renderFrames();
   }
   function mark(r) {
     for (const {mask,x,w,canvas} of parts) {
@@ -350,35 +440,103 @@
     return [r.x,r.y,r.w,r.h].every(Number.isInteger) && r.w >= 4 && r.h >= 4 && r.x >= 0 && r.y >= 0 &&
       r.x+r.w <= current().canvas.width && r.y+r.h <= current().canvas.height;
   }
+  function renderFrames() {
+    const page = current();
+    if (!page) return;
+    for (const part of parts) {
+      const frames = page.regions.flatMap((r,i) => {
+        const left = Math.max(part.x,r.x), right = Math.min(part.x+part.w,r.x+r.w);
+        if (left >= right) return [];
+        const active = draft?.rect === r;
+        const frame = element('div',null,'paper-frame' + (active ? ' selected' : ''));
+        frame.dataset.box=i;
+        frame.dataset.status=r.saved ? 'saved' : r.verdict;
+        Object.assign(frame.style,{left:(left-part.x)/part.w*100+'%', width:(right-left)/part.w*100+'%',
+          top:r.y/part.canvas.height*100+'%', height:r.h/part.canvas.height*100+'%'});
+        frame.append(element('i',labelOf(page,r)));
+        if (active && !r.saved) for (const handle of ['nw','ne','sw','se']) {
+          if ((handle.endsWith('w') && left !== r.x) || (handle.endsWith('e') && right !== r.x+r.w)) continue;
+          const target=element('span');
+          target.dataset.handle=handle; frame.append(target);
+        }
+        return [frame];
+      });
+      part.frames.replaceChildren(...frames);
+    }
+  }
+  function setAdd(on) {
+    $('addBox').setAttribute('aria-pressed', on);
+    $('addBox').textContent = on ? '取消新增题框' : '＋ 新增题框';
+    $('stage').classList.toggle('adding',on);
+  }
   function adjust() {
     const r = Object.fromEntries(['x','y','w','h'].map(id => [id,$(id).valueAsNumber]));
-    const candidate = current().regions.find(region => draft?.rect === region && !region.saved);
-    if (!candidate || !validRect(r)) return choose(r);
-    if (!discardOK()) return;
-    clearDraft();
-    Object.assign(candidate, r);
+    if (draft?.rect && !draft.rect.saved) changeRegion(draft.rect,r);
+    else addRegion(r);
+  }
+  function addRegion(r) {
+    if (!validRect(r)) return warn('请在试卷内拖出可用的题框。');
+    if (current().regions.length >= 80) return warn('本页最多保留 80 个题框，请先删除不需要的框。');
+    const box = {...r, number:'', source:'manual', verdict:'pending', marks:[]};
+    current().regions.push(box);
+    setAdd(false);
+    choose(box,false);
     renderRegions();
-    choose(candidate);
+  }
+  function changeRegion(existing,r) {
+    if (!validRect(r)) { mark(null); return warn('请在试卷内调整，题框宽高至少 4 像素。'); }
+    persistDraft();
+    if (existing.edits) {
+      for (const stroke of existing.edits.strokes) for (const p of stroke.points) {
+        p.x += existing.x-r.x;
+        p.y += existing.y-r.y;
+      }
+    }
+    Object.assign(existing,r);
+    choose(existing,false);
+    renderRegions();
+  }
+  function dropRegion() {
+    const r = draft?.rect;
+    if (!r || r.saved || ((dirty || r.edits || r.verdict !== 'pending') &&
+        !confirm('删除当前题框及未入库的编辑？'))) return;
+    const page = current();
+    page.regions = page.regions.filter(b => b !== r);
+    page.active = null;
+    clearDraft();
+    renderRegions();
+    const next = page.regions.find(isUnread);
+    if (next) choose(next,false);
   }
   function choose(r, reveal = true) {
-    if (!validRect(r)) {
-      mark(draft?.rect);
-      return warn('请在原图内框选题目，宽高至少 4 像素。');
-    }
-    if (!discardOK()) return mark(draft?.rect);
+    if (!validRect(r) || r.saved) return;
+    persistDraft();
     clearDraft();
+    const page = current();
+    page.active = r;
     rectFields(r);
-    mark(r);
     notify('');
     $('pageNumber').value = index + 1;
-    const src = tools.crop(current().canvas, r);
-    startDraft(src, src, r, true);
+    $('questionNumber').value = r.number || '';
+    $('verdictLabel').hidden = false;
+    $('verdict').value = r.verdict;
+    const src = tools.crop(page.canvas,r);
+    startDraft(src,src,r,true);
+    if (r.edits) {
+      const f = r.edits.fields;
+      for (const id in f) if (id !== 'source' || f[id]) $(id).value = f[id];
+      for (const id in r.edits.colors) $(id).checked = r.edits.colors[id];
+      draft.strokes = r.edits.strokes;
+      paint();
+    }
+    refreshReview();
     if (reveal && matchMedia('(max-width: 790px)').matches) $('editor').scrollIntoView();
   }
   function startDraft(original, base, rect, automatic = false) {
     draft = {original, base, initial:base, rect, strokes: [], working: null};
     dirty = false;
     $('draft').hidden = false;
+    $('save').disabled = rect?.verdict === 'correct';
     $('tip').hidden = true;
     for (const id of Object.keys(autoClean)) $(id).checked = automatic;
     for (const id of ['red','blue','pencil','revert','compare','erase','ocr','ocrMode']) $(id).disabled = !base;
@@ -425,7 +583,7 @@
       offset = part.x ?? 0;
       pointer = e.pointerId;
       target.setPointerCapture(pointer);
-      start(point(e));
+      start(point(e),e);
     };
     target.onpointermove = e => { if (pointer === e.pointerId) move(point(e)); };
     target.onpointerup = e => {
@@ -439,11 +597,38 @@
       cancel();
     };
   }
-  let first, stroke;
-  const range = p => ({x: Math.min(first.x,p.x), y: Math.min(first.y,p.y),
-    w: Math.abs(first.x-p.x), h: Math.abs(first.y-p.y)});
-  drawOn('stage', e => parts.find(part => part.canvas === e.target), p => { first = p; }, p => mark(range(p)),
-    p => choose(range(p)), () => mark(draft?.rect));
+  let first, stroke, gesture;
+  const range = p => ({x:Math.min(first.x,p.x), y:Math.min(first.y,p.y),
+    w:Math.abs(first.x-p.x), h:Math.abs(first.y-p.y)});
+  function dragRect(p) {
+    if (!gesture.box) return range(p);
+    const r = gesture.rect, deltaX=p.x-first.x, deltaY=p.y-first.y;
+    const {width,height} = current().canvas;
+    const h = gesture.handle;
+    if (!h) return {...r,x:clamp(r.x+deltaX,0,width-r.w),y:clamp(r.y+deltaY,0,height-r.h)};
+    const left=h.endsWith('w') ? clamp(r.x+deltaX,0,r.x+r.w-4) : r.x;
+    const right=h.endsWith('e') ? clamp(r.x+r.w+deltaX,r.x+4,width) : r.x+r.w;
+    const top=h.startsWith('n') ? clamp(r.y+deltaY,0,r.y+r.h-4) : r.y;
+    const bottom=h.startsWith('s') ? clamp(r.y+r.h+deltaY,r.y+4,height) : r.y+r.h;
+    return {x:left,y:top,w:right-left,h:bottom-top};
+  }
+  drawOn('stage', e => {
+    const frame=e.target.closest('.paper-frame');
+    if (!frame && e.pointerType === 'touch' && !$('stage').classList.contains('adding')) return null;
+    return parts.find(part => part.panel.contains(e.target));
+  }, (p,e) => {
+    first = p;
+    const frame=e.target.closest('.paper-frame');
+    const box=frame && !$('stage').classList.contains('adding') ? current().regions[+frame.dataset.box] : null;
+    gesture={box,rect:box && geom(box),handle:e.target.dataset.handle};
+  }, p => mark(dragRect(p)), p => {
+    mark(null);
+    const r = dragRect(p);
+    if (gesture.box) {
+      if (Math.abs(first.x-p.x)<3 && Math.abs(first.y-p.y)<3) choose(gesture.box,false);
+      else changeRegion(gesture.box,r);
+    } else if (r.w>=4 && r.h>=4) addRegion(r);
+  }, () => mark(null));
   const addInk = point => {
     stroke.points.push(point);
     tools.erase(draft.working, [{size:stroke.size, points:stroke.points.slice(-2)}]);
@@ -493,12 +678,12 @@
   function addRow(saved) {
     rows = [saved, ...rows.filter(r => r.id !== saved.id)].sort((a,b) => b.createdAt-a.createdAt);
   }
-  function markSaved(page, rect) {
-    (page.savedAreas ??= []).push(rect);
+  function markSaved(page, region) {
+    region.saved = true;
+    region.verdict = 'wrong';
+    region.checked = false;
+    delete region.edits;
     page.saved = (page.saved || 0) + 1;
-    for (const region of page.regions) {
-      if (nearlySame(region,rect)) { region.saved = true; region.checked = false; }
-    }
   }
   function updateBank() {
     counts();
@@ -506,6 +691,7 @@
   }
   async function save() {
     if (!draft) return;
+    if (draft.rect?.verdict === 'correct') throw Error('这题标为非错题。若要入库，请先修改判定。');
     await saveDraft();
     updateBank();
     if (edit) {
@@ -521,29 +707,29 @@
     return '已存入错题库，可继续框选下一题';
   }
   async function saveChecked() {
+    persistDraft();
     const queue = selected(), source = $('source').value.trim();
-    // Active edits should not be lost or silently replaced by automatic output.
-    const focused = queue.find(({page,region}) => page === current() && draft?.rect === region);
-    if (focused) { queue.splice(queue.indexOf(focused),1); queue.unshift(focused); }
     let saved = 0;
     try {
       for (const {page,n,region} of queue) {
-        if (region.saved) continue;
+        if (!ready(region)) continue;
         progress('正在存入第 ' + (saved+1) + ' 道错题…');
-        if (region === focused?.region) {
-          await saveDraft();
-          clearDraft();
-        } else {
-          const original = tools.crop(page.canvas,region);
-          let clean;
-          try {
-            clean = tools.cleanMarks(original,autoClean);
-            addRow(await db.save({
-              source: source && source !== sourceDefault ? source : sourceName(page.name),
-              pageNumber: n+1, original: await toBlob(original), image: await toBlob(clean)
-            }));
-          } finally { release(original); release(clean); }
-        }
+        const original = tools.crop(page.canvas,region), annotations = region.edits;
+        let clean;
+        try {
+          clean = tools.cleanMarks(original,annotations?.colors || autoClean);
+          if (annotations) tools.erase(clean,annotations.strokes);
+          const f = annotations?.fields || {};
+          addRow(await db.save({
+            source: f.source || (source && source !== sourceDefault ? source : sourceName(page.name)),
+            questionNumber: f.questionNumber ?? region.number ?? '',
+            pageNumber: f.pageNumber ?? n+1,
+            tags: (f.tags || '').split(/[,，、\s]+/).filter(Boolean),
+            text: f.text ?? '', answer: f.answer ?? '',
+            original: await toBlob(original), image: await toBlob(clean)
+          }));
+        } finally { release(original); release(clean); }
+        if (draft?.rect === region) clearDraft();
         markSaved(page,region);
         saved++;
       }
@@ -557,7 +743,7 @@
     }
   }
   function beginEdit(row) {
-    if (draft && !confirm('编辑会替换当前未保存的选区，是否继续？')) return;
+    persistDraft();
     run(async () => {
       const base = await decode(row.image);
       const original = row.original ? await decode(row.original) : base;
@@ -567,6 +753,7 @@
       $('start').hidden = $('finder').hidden = $('addPages').hidden = true;
       $('workspace').hidden = $('cancelEdit').hidden = false;
       $('editTitle').textContent = '编辑错题';
+      $('verdictLabel').hidden = true;
       $('save').textContent = '保存修改';
       for (const key of ['source','pageNumber','questionNumber','text','answer']) $(key).value = row[key];
       $('tags').value = row.tags.join('，');
@@ -582,6 +769,7 @@
     $('start').hidden = pages.length > 0;
     $('cancelEdit').hidden = true;
     $('editTitle').textContent = '清理与核对';
+    $('verdictLabel').hidden = false;
     $('save').textContent = '确认错题并入库';
   }
 
@@ -700,6 +888,29 @@
     counts();
     compose();
   }
+  function mathText(node,text) {
+    if (math) return math.render(node,text);
+    node.textContent = text;
+    return {};
+  }
+  function paperNeedsMath() {
+    return !!math && picked().some(row =>
+      (($('useText').checked || !row.image) && math.hasMath(row.text)) ||
+      ($('solutions').checked && math.hasMath(row.answer)));
+  }
+  let paperRevision = 0;
+  async function showSheet() {
+    const revision = ++paperRevision;
+    compose();
+    if (paperNeedsMath() && await math.load() && view === 'exam' && revision === paperRevision) compose();
+  }
+  function updateMathPreview() {
+    if ($('mathSample').hidden) return;
+    const areas = ['text','answer'].map(id => {
+      const block = element('div'); mathText(block,$(id).value || '未填写'); return block;
+    });
+    $('mathSample').replaceChildren(element('strong','题干'),areas[0],element('strong','答案'),areas[1]);
+  }
   function compose() {
     freeImages();
     const sheet = $('sheet'), records = picked();
@@ -718,8 +929,11 @@
     records.forEach((row, i) => {
       const question = element('article', null, 'question');
       const prompt = element('div', null, 'prompt');
-      if (($('useText').checked && row.text.trim()) || !row.image) prompt.textContent = row.text;
-      else prompt.append(picture(row.image, '第 ' + (i+1) + ' 题'));
+      const useText = ($('useText').checked && row.text.trim()) || !row.image;
+      const state = useText ? mathText(prompt,row.text) : {};
+      if (row.image && (!useText || state.invalid > 0 || state.unavailable > 0)) {
+        prompt.replaceChildren(picture(row.image, '第 ' + (i+1) + ' 题'));
+      }
       const order = element('div', null, 'line');
       for (const [name, delta] of [['↑',-1],['↓',1],['移出',0]]) {
         const b = button(name, () => move(i, delta));
@@ -729,7 +943,11 @@
       }
       question.append(element('strong', (i+1)+'.'), prompt, order);
       sheet.append(question);
-      if ($('solutions').checked) keys.append(element('div', (i+1) + '. ' + (row.answer.trim() || '未填写')));
+      if ($('solutions').checked) {
+        const answer = element('div');
+        mathText(answer,(i+1) + '. ' + (row.answer.trim() || '未填写'));
+        keys.append(answer);
+      }
     });
     if ($('solutions').checked) sheet.append(keys);
   }
@@ -741,10 +959,11 @@
     compose();
   }
   async function printSheet() {
+    if (paperNeedsMath()) { await math.load(); compose(); }
     const images = [...$('sheet').querySelectorAll('img')];
     try { await Promise.all(images.map(img => img.decode())); }
     catch { throw Error('有题图加载失败，请返回题库核对后再打印。'); }
-    await document.fonts.ready;
+    await document.fonts?.ready;
     window.print();
   }
   for (const b of document.querySelectorAll('[data-pick]')) b.onclick = () => $(b.dataset.pick).click();
@@ -771,7 +990,27 @@
   };
   $('finish').onclick = finish;
   $('apply').onclick = adjust;
-  $('editor').oninput = e => { if (draft && !['brush','ocrMode'].includes(e.target.id)) dirty = true; };
+  $('segment').onclick = () => beginSegment();
+  $('refine').onclick = () => beginSegment(true);
+  $('addBox').onclick = () => setAdd($('addBox').getAttribute('aria-pressed') !== 'true');
+  $('deleteBox').onclick = dropRegion;
+  $('editJump').onclick = () => $('editor').scrollIntoView();
+  $('reviewJump').onclick = () => $('candidates').scrollIntoView();
+  $('verdict').onchange = () => setVerdict(draft?.rect,$('verdict').value);
+  $('editor').oninput = e => {
+    if (draft && !['brush','ocrMode','verdict'].includes(e.target.id)) dirty = true;
+    if (['text','answer'].includes(e.target.id)) updateMathPreview();
+  };
+  $('mathPreview').onclick = async () => {
+    $('mathSample').hidden = !$('mathSample').hidden;
+    $('mathPreview').setAttribute('aria-expanded',!$('mathSample').hidden);
+    if ($('mathSample').hidden) return;
+    updateMathPreview();
+    if (math && ['text','answer'].some(id => math.hasMath($(id).value))) {
+      await math.load();
+      updateMathPreview();
+    }
+  };
   $('red').onchange = $('blue').onchange = $('pencil').onchange = paint;
   $('rotateLeft').onclick = () => rotate(-90);
   $('rotateRight').onclick = () => rotate(90);
@@ -785,7 +1024,7 @@
     renderPaper(current());
   };
   $('selectPage').onclick = () => {
-    const active = current().regions.filter(stronger);
+    const active = current().regions.filter(ready);
     const check = !active.every(r => r.checked);
     active.forEach(r => { r.checked = check; });
     renderRegions();
@@ -814,6 +1053,7 @@
       if (text.length > 20000) throw Error('识别文字过长，请缩小选区后重试。');
       $('text').value = text;
       dirty = true;
+      updateMathPreview();
       return '已识别，请逐字核对，特别是数学公式';
     });
   };
@@ -834,11 +1074,11 @@
     const title = $('sheet').querySelector('h2');
     if (title) title.textContent = $('examTitle').value.trim() || '数学错题重练';
   };
-  for (const id of ['space','solutions','useText']) $(id).onchange = compose;
+  for (const id of ['space','solutions','useText']) $(id).onchange = showSheet;
   $('shuffle').onclick = shuffle;
   $('print').onclick = () => run(printSheet);
   window.addEventListener('beforeunload', event => {
-    if (dirty || busy || (pages.length && !edit && !!draft)) {
+    if (dirty || busy || pages.some(p => p.regions.some(r => !r.saved))) {
       event.preventDefault();
       event.returnValue = true;
     }
