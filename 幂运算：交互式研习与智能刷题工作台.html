@@ -8,323 +8,120 @@
 <title>Lesson 1 幂运算 · 交互式研习与智能刷题工作台</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<link rel="stylesheet" href="./study.css">
 <style>
 :root {
-  color-scheme: light;
-
-  /* 1. Bauhaus surfaces & ink */
-  --background: #f5f0e8;
   --surface-container-low: #f2ede5;
   --surface-container: #eee9e0;
   --surface-container-high: #e8e3da;
-  --surface-white: #ffffff;
-
   --on-surface: #1a1a1a;
   --on-surface-variant: #4a4a4a;
-
   --outline: #1a1a1a;
   --outline-variant: #d0cbc3;
-
   --primary: #1a1a1a;
   --on-primary: #ffffff;
   --primary-container: #ffcc00;
   --on-primary-container: #1a1a1a;
-  --secondary: #e63b2e;
   --on-secondary: #ffffff;
-  --tertiary: #0055ff;
-  --on-tertiary: #ffffff;
   --error: #cc0000;
-  --on-error: #ffffff;
-
-  /* Fonts */
-  --font-headline: 'Noto Sans SC', 'Space Grotesk', sans-serif;
-  --font-body: 'Noto Sans SC', 'Inter', sans-serif;
-  --font-label: 'Space Grotesk', 'Noto Sans SC', sans-serif;
-
-  /* Shape & Bauhaus borders/shadows */
   --rounded: 0.125rem;
   --rounded-lg: 0.25rem;
   --rounded-full: 0.75rem;
-  --border-thick: 3px solid var(--outline);
-  --border-medium: 2px solid var(--outline);
   --offset-shadow: 5px 5px 0 var(--outline);
   --offset-shadow-sm: 3px 3px 0 var(--outline);
-  --rule-heavy: 6px solid var(--outline);
-
-  /* Semantic tokens */
   --positive: #156d3f;
   --on-positive: #ffffff;
   --positive-container: #d8efe0;
   --on-positive-container: #114b2c;
   --warning: #8f5800;
   --warning-container: #fff3c4;
-  --focus: #0055ff;
-
-  /* Type scale */
-  --display-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.75rem);
-  --headline-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
-  --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.2rem);
-  --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
-  --label-size: 0.75rem;
-
-  /* Spacing */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2.5rem;
-  --space-2xl: 4rem;
-
-  /* Motion */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-html, body { overflow-x: clip; margin: 0; padding: 0; }
-header { position: static !important; }
+body { line-height: 1.65; }
 
-body {
-  background-color: var(--background);
-  color: var(--on-surface);
-  font-family: var(--font-body);
-  font-size: var(--body-size);
-  line-height: 1.65;
-  -webkit-font-smoothing: antialiased;
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-button, input, select, textarea { font-family: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-
-.page-grid {
-  display: grid;
-  gap: var(--space-xl);
-  padding: var(--space-lg);
-  max-width: 1240px;
-  margin: 0 auto;
-  overflow: hidden;
-}
-.page-grid * { min-width: 0; }
-
-/* Masthead */
-.masthead {
-  border-top: var(--rule-heavy);
-  border-bottom: var(--border-thick);
-  padding: var(--space-lg) 0;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-lg);
-  align-items: end;
-}
-
-.kicker-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: center;
-  margin-bottom: var(--space-md);
-}
-
-.kicker-block {
-  display: inline-block;
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  background: var(--primary);
-  color: var(--on-primary);
-  padding: var(--space-xs) var(--space-sm);
-  border: var(--border-medium);
-}
-.kicker-block--blue { background: var(--tertiary); color: var(--on-tertiary); }
-.kicker-block--yellow { background: var(--primary-container); color: var(--on-primary-container); }
-.kicker-block--red { background: var(--secondary); color: var(--on-secondary); }
-
-.flag-trio { display: inline-flex; gap: var(--space-xs); align-items: center; }
-.flag-swatch { width: 14px; height: 18px; border: var(--border-medium); display: inline-block; }
-.flag-swatch--red { background: var(--secondary); }
-.flag-swatch--yellow { background: var(--primary-container); }
-.flag-swatch--blue { background: var(--tertiary); }
-
-.title {
-  font-family: var(--font-headline);
-  font-weight: 900;
-  font-size: var(--display-size);
-  line-height: 1.12;
-  margin: 0 0 var(--space-sm) 0;
-}
-.title mark {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: 0 var(--space-xs);
-  box-decoration-break: clone;
-}
-
-.lede { margin: 0; color: var(--on-surface-variant); max-width: 68ch; }
-
-.quick-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
+.lede { max-width: 68ch; }
 
 .quick-nav-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 var(--space-sm);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.8125rem;
   border: var(--border-medium);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow-sm);
-  background: var(--surface-white);
-  color: var(--on-surface);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
-.quick-nav-link:hover { background: var(--primary-container); color: var(--on-primary-container); }
-.quick-nav-link:active { transform: translate(2px, 2px); box-shadow: none; }
-.quick-nav-link--home { background: var(--primary); color: var(--on-primary); }
-.quick-nav-link--home:hover { background: var(--tertiary); color: var(--on-tertiary); }
 
-.source-pill-box {
-  background: var(--surface-container-low);
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
+.quick-nav-link--home {
+  background: var(--primary);
+  color: var(--on-primary);
 }
-.source-pill-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-.source-pill-title { font-family: var(--font-label); font-weight: 700; font-size: var(--label-size); margin: 0; }
-.sync-badge {
-  font-family: var(--font-label);
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border: 1.5px solid var(--outline);
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-}
-.source-list { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; color: var(--on-surface-variant); }
 
-/* KPI Row */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-lg);
+.quick-nav-link--home:hover {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
 }
+
+.source-list { font-size: 0.86rem; }
+
 .kpi-block {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container-low);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-sm);
 }
-.kpi-block--highlight { background: var(--primary-container); color: var(--on-primary-container); }
-.kpi-label { font-family: var(--font-label); font-weight: 700; font-size: var(--label-size); color: var(--on-surface-variant); }
-.kpi-block--highlight .kpi-label, .kpi-block--highlight .kpi-sub { color: var(--on-primary-container); }
-.kpi-value { font-family: var(--font-label); font-weight: 700; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.kpi-sub { font-size: 0.84rem; color: var(--on-surface-variant); }
-.kpi-footer-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xs); }
-.progress-track { width: 100%; height: 12px; border: var(--border-medium); background: var(--surface-white); overflow: hidden; }
-.progress-fill { height: 100%; width: 0%; background: var(--tertiary); transition: width var(--dur-short) var(--ease-out); }
 
-/* Sections */
-.section-open {
-  border-top: var(--space-sm) solid var(--section-accent, var(--tertiary));
-  padding-top: var(--space-lg);
-  display: grid;
-  gap: var(--space-lg);
-}
-.section-open--blue { --section-accent: var(--tertiary); }
-.section-open--red { --section-accent: var(--secondary); }
-.section-open--yellow { --section-accent: var(--primary-container); }
-.section-open--black { --section-accent: var(--primary); }
+.kpi-block--highlight .kpi-label,.kpi-block--highlight .kpi-sub { color: var(--on-primary-container); }
 
-.section-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-md);
-}
-.section-heading { font-family: var(--font-headline); font-weight: 900; font-size: var(--headline-size); line-height: 1.2; margin: var(--space-xs) 0 0 0; }
-.section-desc { margin: var(--space-xs) 0 0 0; color: var(--on-surface-variant); max-width: 72ch; }
+.kpi-sub { font-size: 0.84rem; }
 
-/* Buttons */
+.section-heading { font-weight: 900; }
+
+.section-desc { max-width: 72ch; }
+
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow-sm);
   background: var(--surface-white);
-  color: var(--on-surface);
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
-.btn:hover { background: var(--primary); color: var(--on-primary); }
-.btn:active { transform: translate(2px, 2px); box-shadow: none; }
-.btn--primary { background: var(--primary-container); color: var(--on-primary-container); }
-.btn--primary:hover { background: var(--primary); color: var(--on-primary); }
-.btn--blue { background: var(--tertiary); color: var(--on-tertiary); }
-.btn--blue:hover { background: var(--primary); color: var(--on-primary); }
-.btn--small { min-height: 36px; padding: 0 var(--space-sm); font-size: 0.8rem; border-width: 2px; box-shadow: 2px 2px 0 var(--outline); }
 
-/* Tabs & Comparison Workbench */
+.btn:active { transform: translate(2px, 2px); }
+
+.btn--small {
+  font-size: 0.8rem;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--outline);
+}
+
 .tab-bar {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+}
+
+.tab-group {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.tab-group { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+
 .tab-btn {
-  min-height: 44px;
   padding: 0 var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow-sm);
   background: var(--surface-white);
-  color: var(--on-surface);
-  cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
-.tab-btn:hover { background: var(--surface-container-high); }
-.tab-btn.is-active { background: var(--primary); color: var(--on-primary); }
+
+.tab-btn.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
 
 .comparison-shell {
   border: var(--border-thick);
   box-shadow: var(--offset-shadow);
   background: var(--surface-white);
   padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-lg);
 }
 
 .law-layout {
@@ -343,8 +140,21 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border-bottom: var(--border-thick);
   padding-bottom: var(--space-md);
 }
-.law-name { margin: 0; font-family: var(--font-headline); font-weight: 900; font-size: 1.4rem; }
-.law-mnemonic { font-weight: 700; color: var(--tertiary); font-size: 0.95rem; margin-top: 2px; }
+
+.law-name {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 900;
+  font-size: 1.4rem;
+}
+
+.law-mnemonic {
+  font-weight: 700;
+  color: var(--tertiary);
+  font-size: 0.95rem;
+  margin-top: 2px;
+}
+
 .law-formula-box {
   border: var(--border-thick);
   box-shadow: var(--offset-shadow-sm);
@@ -359,6 +169,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
 }
+
 .dim-card {
   border: var(--border-medium);
   background: var(--background);
@@ -367,6 +178,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   gap: var(--space-xs);
   align-content: start;
 }
+
 .dim-label {
   font-family: var(--font-label);
   font-weight: 700;
@@ -375,46 +187,46 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border-bottom: 1.5px solid var(--outline-variant);
   padding-bottom: 4px;
 }
-.dim-content { font-size: 0.92rem; line-height: 1.65; }
-.example-list { margin: 0; padding-left: 1.15rem; display: grid; gap: 6px; }
 
-/* Interactive Step Box */
+.dim-content {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.example-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 6px;
+}
+
 .sim-box {
-  border: var(--border-thick);
   box-shadow: var(--offset-shadow-sm);
   background: var(--surface-container-low);
   padding: var(--space-md);
-  display: grid;
-  gap: var(--space-md);
 }
-.sim-stage { display: grid; gap: var(--space-sm); }
-.demo-steps { display: grid; gap: var(--space-xs); }
+
 .demo-step-row {
   border: var(--border-medium);
   padding: var(--space-sm) var(--space-md);
-  background: var(--surface-white);
   font-size: 0.9rem;
   line-height: 1.6;
 }
-.demo-step-row.is-current { border-left: 8px solid var(--tertiary); background: var(--warning-container); font-weight: 700; }
-.demo-step-row.is-done { border-left: 8px solid var(--positive); background: var(--positive-container); color: var(--on-positive-container); }
-.demo-step-row.is-locked { opacity: 0.45; border-style: dashed; }
-.demo-controls { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 
-/* Tables */
-.table-wrap { border: var(--border-thick); box-shadow: var(--offset-shadow-sm); background: var(--surface-white); overflow-x: auto; }
-.variant-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; }
-.variant-table thead th {
-  background: var(--surface-container-high);
-  border-bottom: var(--border-thick);
-  padding: var(--space-sm) var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  white-space: nowrap;
+.demo-step-row.is-current {
+  border-left: 8px solid var(--tertiary);
+  background: var(--warning-container);
 }
-.variant-table tbody td { border-bottom: 1px solid var(--outline-variant); padding: var(--space-sm) var(--space-md); vertical-align: top; line-height: 1.65; }
-.variant-table tbody tr:hover { background: var(--surface-container-low); }
+
+.demo-step-row.is-done {
+  border-left: 8px solid var(--positive);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
+}
+
+.demo-step-row.is-locked { border-style: dashed; }
+
+.variant-table tbody td { line-height: 1.65; }
 
 .mini-power-table {
   width: 100%;
@@ -424,24 +236,23 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   font-variant-numeric: tabular-nums;
   border: var(--border-medium);
 }
-.mini-power-table th, .mini-power-table td { border: 1.5px solid var(--outline); padding: 6px 8px; text-align: center; }
-.mini-power-table th { background: var(--primary-container); font-weight: 700; }
 
-/* Toolbar & Pills */
-.toolbar-panel {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
+.mini-power-table th,.mini-power-table td {
+  border: 1.5px solid var(--outline);
+  padding: 6px 8px;
+  text-align: center;
 }
-.toolbar-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: end; }
-.field-group { display: grid; gap: var(--space-xs); }
-.field-label { font-family: var(--font-label); font-weight: 700; font-size: var(--label-size); }
-.input-control, .select-control {
-  width: 100%;
-  min-height: 44px;
+
+.mini-power-table th {
+  background: var(--primary-container);
+  font-weight: 700;
+}
+
+.toolbar-panel { background: var(--surface-white); }
+
+.toolbar-inputs { grid-template-columns: minmax(0, 1fr) auto; }
+
+.input-control,.select-control {
   padding: 0 var(--space-md);
   border: var(--border-medium);
   border-radius: var(--rounded);
@@ -449,9 +260,11 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   font-size: 0.94rem;
   font-weight: 500;
 }
-.input-control:focus, .select-control:focus { background: var(--surface-white); }
 
-.filter-pills { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.input-control:focus,.select-control:focus { background: var(--surface-white); }
+
+.filter-pills { gap: var(--space-xs); }
+
 .pill {
   min-height: 38px;
   padding: 0 var(--space-sm);
@@ -467,27 +280,21 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   gap: 4px;
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
+
 .pill:hover { background: var(--primary-container); }
-.pill.is-active { background: var(--tertiary); color: var(--on-tertiary); box-shadow: 2px 2px 0 var(--outline); }
+
+.pill.is-active {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+  box-shadow: 2px 2px 0 var(--outline);
+}
 
 .results-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
   padding-top: var(--space-sm);
   border-top: 1.5px solid var(--outline-variant);
   font-family: var(--font-label);
   font-weight: 700;
   font-size: 0.84rem;
-}
-
-/* Single-Column Evidence Card Grid (1 problem per row) */
-.card-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
 }
 
 .entry-card {
@@ -499,91 +306,65 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   flex-direction: column;
   overflow: hidden;
 }
-.card-accent-bar { height: 10px; border-bottom: var(--border-medium); }
-.card-accent-bar--blue { background: var(--tertiary); }
-.card-accent-bar--red { background: var(--secondary); }
-.card-accent-bar--yellow { background: var(--primary-container); }
-.card-accent-bar--black { background: var(--primary); }
 
-.card-body { padding: var(--space-lg); display: grid; gap: var(--space-md); }
-.card-top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); }
-.tag-group { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.card-accent-bar { height: 10px; }
+
 .tag {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
   border: var(--border-medium);
-  padding: 2px 8px;
   border-radius: var(--rounded);
-  background: var(--surface-container);
-  color: var(--on-surface);
 }
-.tag--blue { background: var(--tertiary); color: var(--on-tertiary); }
-.tag--red { background: var(--secondary); color: var(--on-secondary); }
-.tag--yellow { background: var(--primary-container); color: var(--on-primary-container); }
-.tag--black { background: var(--primary); color: var(--on-primary); }
-.tag--green { background: var(--positive-container); color: var(--on-positive-container); border-color: var(--positive); }
 
-.card-title { margin: 0; font-family: var(--font-headline); font-weight: 900; font-size: 1.2rem; line-height: 1.3; }
-.card-prompt { margin: 0; font-size: 0.98rem; line-height: 1.75; }
+.tag--black {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.tag--green {
+  background: var(--positive-container);
+  color: var(--on-positive-container);
+  border-color: var(--positive);
+}
+
+.card-title {
+  font-weight: 900;
+  font-size: 1.2rem;
+}
+
+.card-prompt { font-size: 0.98rem; }
+
 .card-prompt p { margin: 0 0 0.5rem 0; }
+
 .card-prompt p:last-child { margin-bottom: 0; }
 
-/* Accordion */
-.accordion-trigger {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  border: var(--border-medium);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.85rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  cursor: pointer;
-  text-align: left;
-}
-.accordion-trigger:hover, .accordion-trigger[aria-expanded="true"] {
+.accordion-trigger { gap: var(--space-sm); }
+
+.accordion-trigger:hover,.accordion-trigger[aria-expanded="true"] {
   background: var(--primary-container);
   color: var(--on-primary-container);
 }
+
 .accordion-panel {
   border: var(--border-medium);
   border-top: none;
-  background: var(--background);
-  padding: var(--space-md) var(--space-lg);
   display: grid;
-  gap: var(--space-md);
 }
+
 .accordion-panel[hidden] { display: none; }
 
 .answer-callout {
-  background: var(--positive-container);
-  color: var(--on-positive-container);
   border: 2px solid var(--positive);
   padding: var(--space-sm) var(--space-md);
-  font-size: 0.94rem;
   line-height: 1.7;
 }
 
 .quote-box {
-  background: var(--surface-container);
   border-left: 5px solid var(--primary);
   padding: var(--space-sm) var(--space-md);
   font-size: 0.85rem;
-  color: var(--on-surface-variant);
 }
 
 .card-footer {
-  border-top: var(--border-medium);
-  background: var(--surface-container);
-  padding: var(--space-sm) var(--space-lg);
   font-size: 0.8rem;
-  color: var(--on-surface-variant);
   font-weight: 600;
   display: flex;
   flex-wrap: wrap;
@@ -591,61 +372,104 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   gap: var(--space-sm);
 }
 
-/* Visual Diagrams & Formula Panels */
-.visual-box {
-  background: var(--surface-white);
-  border: var(--border-medium);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
-}
-.visual-box-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-  border-bottom: 1.5px solid var(--outline-variant);
-  padding-bottom: var(--space-xs);
-}
-.visual-box-title { font-family: var(--font-label); font-weight: 700; font-size: 0.85rem; }
-.visual-caption { font-size: 0.82rem; color: var(--on-surface-variant); margin: 0; }
+.visual-box-title { font-size: 0.85rem; }
+
+.visual-caption { font-size: 0.82rem; }
+
 .formula-panel {
-  background: var(--surface-white);
   border: var(--border-medium);
   border-left: 6px solid var(--tertiary);
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
 }
-.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; margin: 0.2rem 0; }
-.math-fallback { font-family: var(--font-label); font-weight: 700; font-size: 0.96rem; line-height: 1.7; }
-.math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.18em; font-size: 0.86em; line-height: 1.1; }
-.math-frac-num { border-bottom: 1.5px solid currentColor; padding: 0 0.25em 1px; }
-.math-frac-den { padding: 1px 0.25em 0; }
-.math-overline { text-decoration: overline; }
-.math-boxed { border: 2px solid var(--outline); background: var(--primary-container); padding: 0 4px; }
 
-.power-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--font-label); font-weight: 700; }
-.power-cell { border: var(--border-medium); background: var(--background); padding: 5px 10px; text-align: center; display: inline-grid; gap: 2px; min-width: 62px; }
-.power-cell small { font-size: 0.72rem; font-weight: 600; color: var(--on-surface-variant); }
-.power-cell--yellow { background: var(--primary-container); color: var(--on-primary-container); }
-.power-cell--blue { background: var(--tertiary); color: var(--on-tertiary); }
+.math-fallback {
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+
+.math-frac {
+  margin: 0 0.18em;
+  font-size: 0.86em;
+}
+
+.power-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-label);
+  font-weight: 700;
+}
+
+.power-cell {
+  border: var(--border-medium);
+  background: var(--background);
+  padding: 5px 10px;
+  text-align: center;
+  display: inline-grid;
+  gap: 2px;
+  min-width: 62px;
+}
+
+.power-cell small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.power-cell--yellow {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.power-cell--blue {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
 .power-cell--blue small { color: rgba(255,255,255,0.88); }
-.power-cell--red { background: var(--secondary); color: #ffffff; }
+
+.power-cell--red {
+  background: var(--secondary);
+  color: #ffffff;
+}
+
 .power-cell--red small { color: rgba(255,255,255,0.88); }
-.power-cell--green { background: var(--positive-container); border-color: var(--positive); color: var(--on-positive-container); }
 
-.ladder-list { display: grid; gap: 5px; font-family: var(--font-label); font-size: 0.86rem; }
-.ladder-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; background: var(--background); border: 1.5px solid var(--outline-variant); }
-.ladder-badge { background: var(--primary-container); border: 1.5px solid var(--outline); padding: 1px 8px; font-weight: 900; }
+.power-cell--green {
+  background: var(--positive-container);
+  border-color: var(--positive);
+  color: var(--on-positive-container);
+}
 
-.funnel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: var(--space-sm); }
-.funnel-step { border: var(--border-medium); border-left: 6px solid var(--tertiary); background: var(--background); padding: var(--space-sm); font-size: 0.86rem; display: grid; gap: 3px; }
-.funnel-step--yellow { border-left-color: var(--warning); background: var(--warning-container); }
-.funnel-step--ok { border-left-color: var(--positive); background: var(--positive-container); color: var(--on-positive-container); }
+.ladder-list { gap: 5px; }
 
-/* Mastery Checklist Section */
+.ladder-row { padding: 5px 10px; }
+
+.ladder-badge {
+  background: var(--primary-container);
+  border: 1.5px solid var(--outline);
+  padding: 1px 8px;
+  font-weight: 900;
+}
+
+.funnel-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: var(--space-sm);
+}
+
+.funnel-step {
+  border: var(--border-medium);
+  border-left: 6px solid var(--tertiary);
+  padding: var(--space-sm);
+  font-size: 0.86rem;
+  gap: 3px;
+}
+
+.funnel-step--yellow {
+  border-left-color: var(--warning);
+  background: var(--warning-container);
+}
+
 .checklist-panel {
   border: var(--border-thick);
   box-shadow: var(--offset-shadow);
@@ -654,11 +478,13 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   display: grid;
   gap: var(--space-md);
 }
+
 .checklist-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
 }
+
 .check-item {
   border: var(--border-medium);
   background: var(--background);
@@ -669,88 +495,79 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out);
 }
-.check-item:hover { background: var(--surface-container-high); }
-.check-item.is-checked { background: var(--positive-container); border-color: var(--positive); }
-.check-item input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--positive); cursor: pointer; flex-shrink: 0; }
-.check-item-body { display: grid; gap: 2px; }
-.check-item-title { font-weight: 700; font-size: 0.9rem; }
-.check-item.is-checked .check-item-title { text-decoration: line-through; color: var(--on-positive-container); }
-.check-item-src { font-family: var(--font-label); font-size: 0.75rem; color: var(--on-surface-variant); }
 
-/* Quiz Generator */
-.quiz-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-  align-items: end;
+.check-item:hover { background: var(--surface-container-high); }
+
+.check-item.is-checked {
+  background: var(--positive-container);
+  border-color: var(--positive);
 }
+
+.check-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--positive);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.check-item-body {
+  display: grid;
+  gap: 2px;
+}
+
+.check-item-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.check-item.is-checked .check-item-title {
+  text-decoration: line-through;
+  color: var(--on-positive-container);
+}
+
+.check-item-src {
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  color: var(--on-surface-variant);
+}
+
 .quiz-actions {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-md);
   padding-top: var(--space-sm);
   border-top: 1.5px solid var(--outline-variant);
 }
+
 .inline-notice {
   border: var(--border-medium);
   border-left: 8px solid var(--tertiary);
-  background: var(--surface-white);
-  padding: var(--space-sm) var(--space-md);
-  font-weight: 700;
   font-size: 0.88rem;
 }
-.quiz-paper-head {
-  border: var(--border-thick);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.quiz-sheet { display: grid; grid-template-columns: 1fr; gap: var(--space-lg); }
+
+.quiz-sheet { grid-template-columns: 1fr; }
+
 .quiz-question {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
 }
+
 .quiz-q-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
   border-bottom: var(--border-medium);
   padding-bottom: var(--space-xs);
 }
-.quiz-scratch-line { display: none; border-bottom: 2px dashed var(--outline-variant); height: 2.5rem; }
-.quiz-item-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); }
+
+.quiz-scratch-line { display: none; }
 
 .empty-state {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-xl);
   display: grid;
   gap: var(--space-sm);
-  justify-items: start;
 }
 
 .site-footer {
-  border-top: var(--rule-heavy);
-  padding: var(--space-lg) 0 var(--space-xl) 0;
   display: grid;
   gap: var(--space-xs);
-  font-size: 0.85rem;
-  color: var(--on-surface-variant);
 }
 
 @media (max-width: 960px) {
@@ -1030,6 +847,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 </div>
 
 <api-shim></api-shim>
+<script src="./study.js"></script>
 <script>
 const STORAGE_KEY = `lesson1_exponents_bauhaus_v1`;
 
@@ -1488,66 +1306,6 @@ const appState = {
   quizMasteredIds: []
 };
 
-function escapeHtml(str) {
-  return String(str || ``)
-    .replace(/&/g, `&amp;`)
-    .replace(/</g, `&lt;`)
-    .replace(/>/g, `&gt;`)
-    .replace(/"/g, `&quot;`);
-}
-
-function mathFallbackHtml(tex) {
-  let s = String(tex || ``);
-  s = s.replace(/\\text\{([^{}]*)\}/g, `$1`);
-  s = s.replace(/\\underbrace\{([^{}]*)\}_\{([^{}]*)\}/g, `$1（$2）`);
-  s = s.replace(/\\left\s*([()\[\]|])/g, `$1`);
-  s = s.replace(/\\right\s*([()\[\]|])/g, `$1`);
-  s = s.replace(/\\iff/g, ` ⇔ `);
-  s = s.replace(/\\implies/g, ` ⇒ `);
-  s = s.replace(/\\Rightarrow/g, ` ⇒ `);
-  s = s.replace(/\\leftrightarrow/g, ` ↔ `);
-  s = s.replace(/\\rightarrow/g, ` → `);
-  s = s.replace(/\\times/g, `×`);
-  s = s.replace(/\\div/g, `÷`);
-  s = s.replace(/\\cdot/g, `·`);
-  s = s.replace(/\\checkmark/g, `✓`);
-  s = s.replace(/\\le/g, `≤`);
-  s = s.replace(/\\ge/g, `≥`);
-  s = s.replace(/\\ne/g, `≠`);
-  s = s.replace(/\\dots/g, `…`);
-  s = s.replace(/\\qquad/g, ` &nbsp;&nbsp; `);
-  s = s.replace(/\\quad/g, ` &nbsp; `);
-  s = s.replace(/\\[;,|]/g, ` `);
-  for (let pass = 0; pass < 3; pass++) {
-    s = s.replace(/\\overline\{([^{}]+)\}/g, `<span class="math-overline">$1</span>`);
-    s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, `<span class="math-frac"><span class="math-frac-num">$1</span><span class="math-frac-den">$2</span></span>`);
-    s = s.replace(/\\boxed\{([^{}]+)\}/g, `<span class="math-boxed">$1</span>`);
-    s = s.replace(/_\{([^{}]+)\}/g, `<sub>$1</sub>`);
-    s = s.replace(/\^\{([^{}]+)\}/g, `<sup>$1</sup>`);
-  }
-  s = s.replace(/_([0-9a-zA-Z])/g, `<sub>$1</sub>`);
-  s = s.replace(/\^([0-9a-zA-Z])/g, `<sup>$1</sup>`);
-  s = s.replace(/\\\\/g, `<br>`);
-  s = s.replace(/\{|\}/g, ``);
-  return `<span class="math-fallback">${s}</span>`;
-}
-
-function renderMath(tex, displayMode) {
-  if (!tex) return ``;
-  if (typeof window !== `undefined` && window.katex && typeof window.katex.renderToString === `function`) {
-    try {
-      return window.katex.renderToString(tex, {
-        displayMode: Boolean(displayMode),
-        throwOnError: false,
-        strict: false
-      });
-    } catch (e) {
-      return mathFallbackHtml(tex);
-    }
-  }
-  return mathFallbackHtml(tex);
-}
-
 function renderRichMath(htmlStr) {
   if (!htmlStr) return ``;
   let out = String(htmlStr);
@@ -1849,18 +1607,13 @@ function buildQuizVisual(q) {
   return `策略：分清乘法（指数相加）、除法（指数相减）、幂的乘方（指数相乘）与积的乘方（逐项乘方），切勿遗漏隐含指数 1 与 a<sup>0</sup>=1。`;
 }
 
-async function persistState() {
-  try {
-    if (typeof localStorage !== `undefined`) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-    }
-  } catch (e) {}
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
-      await window.notebookAppApi.setAppState(appState);
-    }
-  } catch (e) {}
-}
+const storage = Study.store(STORAGE_KEY, appState, {
+  activeFilter: Study.ids(FILTER_CATEGORIES), searchQuery: String,
+  activeLawTab: Object.keys(LAWS_DATA), showMatrix: Boolean,
+  expandedCards: Study.ids(EVIDENCE_CARDS), checkedIds: Study.ids(CHECKLIST_ITEMS),
+  quizQuestionIds: Study.ids(QUIZ_BANK), quizMasteredIds: Study.ids(QUIZ_BANK)
+});
+const persistState = storage.save;
 
 function switchLawTab(lawId) {
   if (!LAWS_DATA[lawId]) return;
@@ -2067,10 +1820,7 @@ function getFilteredCards() {
 }
 
 function expandAllVisibleCards() {
-  const ids = getFilteredCards().map(function(c) { return c.id; });
-  ids.forEach(function(id) {
-    if (appState.expandedCards.indexOf(id) === -1) appState.expandedCards.push(id);
-  });
+  appState.expandedCards = Study.expand(appState.expandedCards, getFilteredCards(), true);
   renderEvidenceCards();
   persistState();
 }
@@ -2082,9 +1832,7 @@ function collapseAllCards() {
 }
 
 function toggleEvidenceAccordion(cardId) {
-  const idx = appState.expandedCards.indexOf(cardId);
-  if (idx === -1) appState.expandedCards.push(cardId);
-  else appState.expandedCards.splice(idx, 1);
+  Study.toggle(appState.expandedCards, cardId);
   renderEvidenceCards();
   persistState();
 }
@@ -2109,8 +1857,7 @@ function renderEvidenceCards() {
     return;
   }
 
-  container.innerHTML = filtered.map(function(card, idx) {
-    const isOpen = appState.expandedCards.indexOf(card.id) !== -1;
+  Study.cards(container, filtered, function(card) {
     const accent = CATEGORY_ACCENT[card.category] || { bar: `blue`, tag: `tag--blue` };
     const diffClass = card.difficulty === `拓展突破` ? `tag--red` : (card.difficulty === `能力提升` ? `tag--yellow` : `tag--green`);
     const visual = buildExponentVisual(card.id);
@@ -2129,7 +1876,7 @@ function renderEvidenceCards() {
       <div class="card-body">
         <div class="card-top-row">
           <div class="tag-group">
-            <span class="tag tag--black">#${String(idx + 1).padStart(2, `0`)}</span>
+            <span class="tag tag--black"></span>
             <span class="tag ${accent.tag}">${escapeHtml(card.categoryLabel)}</span>
             <span class="tag ${diffClass}">${escapeHtml(card.difficulty)}</span>
           </div>
@@ -2138,11 +1885,11 @@ function renderEvidenceCards() {
         <div class="card-prompt">${renderRichMath(card.summary)}</div>
 
         <div>
-          <button type="button" class="accordion-trigger" aria-expanded="${isOpen ? `true` : `false`}" onclick="toggleEvidenceAccordion('${card.id}')">
-            <span>${isOpen ? `收起核心公式、图解推导与原文摘引` : `展开查看核心公式、图解推导与原文摘引`}</span>
-            <span>${isOpen ? `▲` : `▼`}</span>
+          <button type="button" class="accordion-trigger" data-open="收起核心公式、图解推导与原文摘引" data-closed="展开查看核心公式、图解推导与原文摘引" onclick="toggleEvidenceAccordion('${card.id}')">
+            <span></span>
+            <span></span>
           </button>
-          <div class="accordion-panel" ${isOpen ? `` : `hidden`}>
+          <div class="accordion-panel" hidden>
             <div class="formula-panel">${renderMath(card.formulaTex, true)}</div>
             ${visualHtml}
             <div class="answer-callout">${renderRichMath(card.detail)}</div>
@@ -2154,7 +1901,7 @@ function renderEvidenceCards() {
         <span>${escapeHtml(card.source)}</span>
       </footer>
     </article>`;
-  }).join(``);
+  }, { open: appState.expandedCards, numbering: 'evidence' });
 }
 
 function renderChecklist() {
@@ -2243,16 +1990,7 @@ function updateQuizControl(key, value) {
 }
 
 function syncQuizControlsUI() {
-  const map = [
-    [`quiz-topic`, appState.quizConfig.topic],
-    [`quiz-difficulty`, appState.quizConfig.difficulty],
-    [`quiz-type`, appState.quizConfig.qtype],
-    [`quiz-count`, String(appState.quizConfig.count)]
-  ];
-  map.forEach(function(pair) {
-    const el = document.getElementById(pair[0]);
-    if (el) el.value = pair[1];
-  });
+  Study.quizControls(appState.quizConfig);
 }
 
 function setQuizStatus(msg) {
@@ -2272,35 +2010,16 @@ function generateQuiz() {
     return okTopic && okDiff && okType;
   });
 
-  if (pool.length === 0) {
-    appState.quizQuestionIds = [];
-    setQuizStatus(`当前组合条件（${TOPIC_NAMES[cfg.topic]} + ${DIFF_NAMES[cfg.difficulty]} + ${TYPE_NAMES[cfg.qtype]}）下暂无完全匹配的题库原题，请放宽任一筛选条件。`);
-    renderQuizPaper();
-    persistState();
-    return;
-  }
-
-  const shuffled = pool.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = shuffled[i];
-    shuffled[i] = shuffled[j];
-    shuffled[j] = tmp;
-  }
-
-  const isAll = cfg.count === `all`;
-  const reqCount = isAll ? shuffled.length : (parseInt(cfg.count, 10) || 5);
-  const targetCount = Math.min(reqCount, shuffled.length);
-  appState.quizQuestionIds = shuffled.slice(0, targetCount).map(function(q) { return q.id; });
-  appState.quizOpenAnswerIds = [];
+  appState.paperConfig = { ...cfg };
+  appState.quizQuestionIds = Study.draw(pool, cfg.count);
+  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizQuestionIds.slice() : [];
   appState.quizMasteredIds = [];
-
-  if (isAll) {
-    setQuizStatus(`已抽取当前筛选条件下的全部 ${targetCount} 道原题组成试卷。`);
-  } else if (shuffled.length < reqCount) {
-    setQuizStatus(`该筛选条件下共有 ${shuffled.length} 道原题（少于请求的 ${reqCount} 道），已为您抽取全部 ${targetCount} 道。`);
+  if (!pool.length) {
+    setQuizStatus(`当前组合条件（${TOPIC_NAMES[cfg.topic]} + ${DIFF_NAMES[cfg.difficulty]} + ${TYPE_NAMES[cfg.qtype]}）下暂无完全匹配的题库原题，请放宽任一筛选条件。`);
+  } else if (cfg.count === 'all' || cfg.count > pool.length) {
+    setQuizStatus(`已抽取符合筛选条件的全部 ${pool.length} 道原题。`);
   } else {
-    setQuizStatus(`已从 31 题源题库随机抽取 ${targetCount} 道原题生成新试卷。`);
+    setQuizStatus(`已从 ${pool.length} 道符合条件的原题中随机抽取 ${cfg.count} 道。`);
   }
 
   renderQuizPaper();
@@ -2308,26 +2027,19 @@ function generateQuiz() {
 }
 
 function toggleAllQuizAnswers() {
-  appState.quizShowAllAnswers = !appState.quizShowAllAnswers;
-  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizQuestionIds.slice() : [];
+  Study.toggleAnswers(appState);
   renderQuizPaper();
   persistState();
 }
 
-function toggleSingleQuizAnswer(qId) {
-  const idx = appState.quizOpenAnswerIds.indexOf(qId);
-  if (idx === -1) appState.quizOpenAnswerIds.push(qId);
-  else appState.quizOpenAnswerIds.splice(idx, 1);
-  appState.quizShowAllAnswers = appState.quizQuestionIds.length > 0 &&
-    appState.quizQuestionIds.every(function(id) { return appState.quizOpenAnswerIds.indexOf(id) !== -1; });
+function toggleSingleQuizAnswer(id) {
+  Study.toggleAnswers(appState, id);
   renderQuizPaper();
   persistState();
 }
 
 function toggleQuizMastered(qId) {
-  const idx = appState.quizMasteredIds.indexOf(qId);
-  if (idx === -1) appState.quizMasteredIds.push(qId);
-  else appState.quizMasteredIds.splice(idx, 1);
+  Study.toggle(appState.quizMasteredIds, qId);
   renderQuizPaper();
   persistState();
 }
@@ -2345,7 +2057,7 @@ function renderQuizPaper() {
   const toggleAllBtn = document.getElementById(`btn-toggle-all-answers`);
   const kpiQuizCountEl = document.getElementById(`kpi-quiz-count`);
 
-  const cfg = appState.quizConfig;
+  const cfg = appState.paperConfig;
   const items = appState.quizQuestionIds
     .map(function(id) { return QUIZ_BANK.find(function(q) { return q.id === id; }); })
     .filter(Boolean);
@@ -2366,14 +2078,12 @@ function renderQuizPaper() {
     return;
   }
 
-  container.innerHTML = items.map(function(q, index) {
-    const isOpen = appState.quizShowAllAnswers || appState.quizOpenAnswerIds.indexOf(q.id) !== -1;
-    const isMastered = appState.quizMasteredIds.indexOf(q.id) !== -1;
+  Study.cards(container, items, function(q) {
     const diffTag = q.difficulty === `hard` ? `tag--red` : (q.difficulty === `medium` ? `tag--yellow` : `tag--green`);
     return `<article class="quiz-question">
       <div class="quiz-q-head">
         <div class="tag-group">
-          <span class="tag tag--black">第 ${index + 1} 题</span>
+          <span class="tag tag--black"></span>
           <span class="tag tag--blue">${escapeHtml(TOPIC_NAMES[q.topic])}</span>
           <span class="tag ${diffTag}">${escapeHtml(DIFF_NAMES[q.difficulty])}</span>
         </div>
@@ -2384,11 +2094,11 @@ function renderQuizPaper() {
       <div class="quiz-scratch-line" aria-hidden="true"></div>
 
       <div class="quiz-item-actions no-print">
-        <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${q.id}')">${isOpen ? `隐藏本题解析` : `查看本题答案与解析`}</button>
-        <button type="button" class="btn btn--small ${isMastered ? `btn--primary` : ``}" onclick="toggleQuizMastered('${q.id}')">${isMastered ? `✓ 已自评掌握` : `标记为已掌握`}</button>
+        <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${q.id}')" data-closed="查看本题答案与解析" data-open="隐藏本题解析"></button>
+        <button type="button" class="btn btn--small" data-done="✓ 已自评掌握" data-todo="标记为已掌握" data-active="btn--primary" onclick="toggleQuizMastered('${q.id}')"></button>
       </div>
 
-      <div class="accordion-panel" ${isOpen ? `` : `hidden`}>
+      <div class="accordion-panel" hidden>
         <div class="formula-panel">${renderMath(q.formulaTex, true)}</div>
         <div class="answer-callout">
           <div><strong>【标准答案】</strong>${renderRichMath(q.answer)}</div>
@@ -2397,7 +2107,7 @@ function renderQuizPaper() {
         <div class="quote-box">${buildQuizVisual(q)}</div>
       </div>
     </article>`;
-  }).join(``);
+  }, { open: appState.quizOpenAnswerIds, marked: appState.quizMasteredIds, numbering: 'quiz' });
 }
 
 function printQuiz() {
@@ -2419,7 +2129,7 @@ function exportQuizText() {
     return;
   }
 
-  const cfg = appState.quizConfig;
+  const cfg = appState.paperConfig;
   const lines = [
     `《Lesson 1 幂运算》专项练习卷`,
     `出题维度：${TOPIC_NAMES[cfg.topic]} | ${DIFF_NAMES[cfg.difficulty]} | ${TYPE_NAMES[cfg.qtype]} | 共 ${items.length} 题`,
@@ -2439,81 +2149,30 @@ function exportQuizText() {
     lines.push(``);
   });
 
-  const content = lines.join(`\n`);
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
-      window.notebookAppApi.triggerFileDownload({
-        content: content,
-        contentType: `text/plain`,
-        encoding: `UTF-8`,
-        filename: `lesson1-exponents-quiz.txt`
-      });
-      setQuizStatus(`已触发导出文件：lesson1-exponents-quiz.txt`);
-      return;
-    }
-  } catch (e) {}
-
-  try {
-    const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement(`a`);
-    link.href = url;
-    link.download = `lesson1-exponents-quiz.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    setQuizStatus(`已导出试卷文件：lesson1-exponents-quiz.txt`);
-  } catch (e) {
-    setQuizStatus(`当前浏览环境限制文件下载，请点击「一键打印试卷」保存。`);
-  }
+  return Study.download(lines.join('\n'), 'lesson1-exponents-quiz.txt', setQuizStatus);
 }
 
 async function initApp() {
-  let saved = null;
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
-      saved = await window.notebookAppApi.getAppState();
-    }
-  } catch (e) {}
-  if (!saved) {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) saved = JSON.parse(raw);
-    } catch (e) {}
+  await storage.load();
+  const tab = new URLSearchParams(location.search).get('tab');
+  if (Object.keys(LAWS_DATA).includes(tab)) {
+    appState.activeLawTab = tab;
+      appState.showMatrix = false;
   }
-
-  if (saved && typeof saved === `object`) {
-    if (typeof saved.activeFilter === `string`) appState.activeFilter = saved.activeFilter;
-    if (typeof saved.searchQuery === `string`) appState.searchQuery = saved.searchQuery;
-    if (typeof saved.activeLawTab === `string` && LAWS_DATA[saved.activeLawTab]) appState.activeLawTab = saved.activeLawTab;
-    if (typeof saved.showMatrix === `boolean`) appState.showMatrix = saved.showMatrix;
-    if (Array.isArray(saved.expandedCards)) appState.expandedCards = saved.expandedCards;
-    if (Array.isArray(saved.checkedIds)) appState.checkedIds = saved.checkedIds;
-    if (saved.quizConfig && typeof saved.quizConfig === `object`) {
-      appState.quizConfig = {
-        topic: saved.quizConfig.topic || `all`,
-        difficulty: saved.quizConfig.difficulty || `all`,
-        qtype: saved.quizConfig.qtype || `all`,
-        count: saved.quizConfig.count === `all` ? `all` : (parseInt(saved.quizConfig.count, 10) || 5)
-      };
-    }
-    if (Array.isArray(saved.quizQuestionIds)) appState.quizQuestionIds = saved.quizQuestionIds;
-    if (typeof saved.quizShowAllAnswers === `boolean`) appState.quizShowAllAnswers = saved.quizShowAllAnswers;
-    if (Array.isArray(saved.quizOpenAnswerIds)) appState.quizOpenAnswerIds = saved.quizOpenAnswerIds;
-    if (Array.isArray(saved.quizMasteredIds)) appState.quizMasteredIds = saved.quizMasteredIds;
-  }
-
   const urlParams = new URLSearchParams(window.location.search || ``);
   const urlQ = (urlParams.get(`q`) || ``).trim();
   const urlItem = (urlParams.get(`item`) || ``).trim();
   if (urlItem && EVIDENCE_CARDS.some(function(c) { return c.id === urlItem; })) {
     appState.activeFilter = `all`;
     appState.searchQuery = urlQ;
+    if (!getFilteredCards().some(item => item.id === urlItem)) appState.searchQuery = '';
     if (appState.expandedCards.indexOf(urlItem) === -1) appState.expandedCards.push(urlItem);
   } else if (urlItem && QUIZ_BANK.some(function(q) { return q.id === urlItem; })) {
-    if (appState.quizQuestionIds.indexOf(urlItem) === -1) appState.quizQuestionIds.unshift(urlItem);
-    if (appState.quizOpenAnswerIds.indexOf(urlItem) === -1) appState.quizOpenAnswerIds.push(urlItem);
+    if (!appState.quizQuestionIds.includes(urlItem)) {
+      appState.quizQuestionIds.unshift(urlItem);
+      appState.paperConfig = { ...appState.paperConfig, topic: 'all', difficulty: 'all', qtype: 'all' };
+    }
+    if (!appState.quizOpenAnswerIds.includes(urlItem)) Study.toggleAnswers(appState, urlItem);
   } else if (urlQ) {
     appState.activeFilter = `all`;
     appState.searchQuery = urlQ;
@@ -2529,19 +2188,12 @@ async function initApp() {
   syncQuizControlsUI();
   renderQuizPaper();
 
-  if (urlItem && QUIZ_BANK.some(function(q) { return q.id === urlItem; })) {
-    const qSec = document.getElementById(`sec-quiz`);
-    if (qSec && typeof qSec.scrollIntoView === `function`) qSec.scrollIntoView({ behavior: `smooth`, block: `start` });
-  } else if (urlItem || urlQ) {
-    const eSec = document.getElementById(`sec-evidence`);
-    if (eSec && typeof eSec.scrollIntoView === `function`) eSec.scrollIntoView({ behavior: `smooth`, block: `start` });
-  }
+  if (document.getElementById('quiz-' + urlItem)) Study.scrollTo('quiz-' + urlItem);
+  else if (document.getElementById('card-' + urlItem)) Study.scrollTo('card-' + urlItem);
+  else if (urlQ) Study.scrollTo('sec-evidence');
 
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
-      window.notebookAppApi.notifyAppReady();
-    }
-  } catch (e) {}
+  if (Object.keys(LAWS_DATA).includes(tab) && !urlItem && !urlQ) Study.scrollTo('sec-compare');
+  Study.ready();
 }
 
 if (document.readyState === `loading`) {

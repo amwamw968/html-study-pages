@@ -8,106 +8,39 @@
 <title>运动会筹划：排列组合复习工作台</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.js"></script>
+<link rel="stylesheet" href="./study.css">
 <style>
 :root {
-  color-scheme: light;
-
-  /* 1. Bauhaus surfaces & ink */
-  --background: #f5f0e8;
   --surface-container-low: #f2ede5;
   --surface-container: #eee9e0;
   --surface-container-high: #e8e3da;
-  --surface-white: #ffffff;
-
   --on-surface: #1a1a1a;
   --on-surface-variant: #4a4a4a;
-
   --outline: #1a1a1a;
   --outline-variant: #d0cbc3;
-
   --primary: #1a1a1a;
   --on-primary: #ffffff;
   --primary-container: #ffcc00;
   --on-primary-container: #1a1a1a;
-  --secondary: #e63b2e;
-  --tertiary: #0055ff;
-  --on-tertiary: #ffffff;
   --error: #cc0000;
-  --on-error: #ffffff;
-
-  /* Data series */
   --data-1: #e63b2e;
   --data-2: #0055ff;
   --data-3: #1a1a1a;
   --data-4: #9a7300;
   --data-context: #b5afa5;
-
-  /* Fonts (Noto Sans SC listed first for CJK) */
-  --font-headline: 'Noto Sans SC', 'Space Grotesk', sans-serif;
-  --font-body: 'Noto Sans SC', 'Inter', sans-serif;
-  --font-label: 'Space Grotesk', 'Noto Sans SC', sans-serif;
-
-  /* Shape */
   --rounded: 0.125rem;
   --rounded-lg: 0.25rem;
   --rounded-full: 0.75rem;
-
-  /* Style effects */
-  --border-thick: 3px solid var(--outline);
-  --border-medium: 2px solid var(--outline);
   --offset-shadow: 5px 5px 0 var(--outline);
   --offset-shadow-sm: 3px 3px 0 var(--outline);
-  --rule-heavy: 6px solid var(--outline);
-
-  /* 2. Shared semantic & scale tokens */
   --positive: #156d3f;
   --on-positive: #ffffff;
   --positive-container: #d8efe0;
   --on-positive-container: #114b2c;
   --warning: #8f5800;
   --warning-container: #fff3c4;
-  --focus: #0055ff;
-
-  /* Type scale (Dashboard / Tool tighter ratio) */
-  --display-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.75rem);
-  --headline-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
-  --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.2rem);
-  --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
-  --label-size: 0.75rem;
-
-  /* Spacing scale (4pt base) */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2.5rem;
-  --space-2xl: 4rem;
-
-  /* Motion */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
-}
-
-/* Base reset */
-*, *::before, *::after { box-sizing: border-box; }
-html, body { overflow-x: clip; margin: 0; padding: 0; }
-header { position: static !important; }
-
-body {
-  background-color: var(--background);
-  color: var(--on-surface);
-  font-family: var(--font-body);
-  font-size: var(--body-size);
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
-button, input, select, textarea {
-  font-family: inherit;
-  color: inherit;
 }
 
 :focus-visible {
@@ -115,389 +48,49 @@ button, input, select, textarea {
   outline-offset: 2px;
 }
 
-.page-grid {
-  display: grid;
-  gap: var(--space-xl);
-  padding: var(--space-lg);
-  max-width: 1240px;
-  margin: 0 auto;
-  overflow: hidden;
-}
-.page-grid * { min-width: 0; }
+.title { color: var(--on-surface); }
 
-/* Masthead / Header */
-.masthead {
-  border-top: var(--rule-heavy);
-  border-bottom: var(--border-thick);
-  padding: var(--space-lg) 0;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-lg);
-  align-items: end;
-}
-
-.kicker-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: center;
-  margin-bottom: var(--space-md);
-}
-
-.kicker-block {
-  display: inline-block;
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  background: var(--primary);
-  color: var(--on-primary);
-  padding: var(--space-xs) var(--space-sm);
-  border: var(--border-medium);
-}
-
-.kicker-block--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.kicker-block--yellow {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.flag-trio {
-  display: inline-flex;
-  gap: var(--space-xs);
-  align-items: center;
-}
-
-.flag-swatch {
-  width: 14px;
-  height: 18px;
-  border: var(--border-medium);
-  display: inline-block;
-}
-.flag-swatch--red { background: var(--secondary); }
-.flag-swatch--yellow { background: var(--primary-container); }
-.flag-swatch--blue { background: var(--tertiary); }
-
-.title {
-  font-family: var(--font-headline);
-  font-weight: 900;
-  font-size: var(--display-size);
-  line-height: 1.12;
-  margin: 0 0 var(--space-sm) 0;
-  color: var(--on-surface);
-}
-
-.title mark {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: 0 var(--space-xs);
-  box-decoration-break: clone;
-}
-
-.lede {
-  margin: 0;
-  color: var(--on-surface-variant);
-  max-width: 65ch;
-}
-
-.source-pill-box {
-  background: var(--surface-container-low);
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
-}
+.lede { max-width: 65ch; }
 
 .source-pill-title {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
   margin: 0 0 var(--space-xs) 0;
   color: var(--on-surface);
-}
-
-.source-list {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.875rem;
-  color: var(--on-surface-variant);
-}
-
-/* KPI Summary Row */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-lg);
 }
 
 .kpi-block {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container-low);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-sm);
 }
 
-.kpi-block--highlight {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
+.kpi-block--highlight .kpi-label { color: var(--on-primary-container); }
 
-.kpi-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface-variant);
-}
+.kpi-block--highlight .kpi-sub { color: var(--on-primary-container); }
 
-.kpi-block--highlight .kpi-label {
-  color: var(--on-primary-container);
-}
+.section-desc { max-width: 65ch; }
 
-.kpi-value {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi-sub {
-  font-size: 0.85rem;
-  color: var(--on-surface-variant);
-}
-
-.kpi-block--highlight .kpi-sub {
-  color: var(--on-primary-container);
-}
-
-.progress-track {
-  width: 100%;
-  height: 12px;
-  border: var(--border-medium);
-  background: var(--surface-white);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--tertiary);
-  transition: width var(--dur-short) var(--ease-out);
-}
-
-/* Section Openings (One-accent rule) */
-.section-open {
-  border-top: var(--space-sm) solid var(--section-accent, var(--tertiary));
-  padding-top: var(--space-lg);
-  display: grid;
-  gap: var(--space-lg);
-}
-
-.section-open--blue { --section-accent: var(--tertiary); }
-.section-open--red { --section-accent: var(--secondary); }
-.section-open--yellow { --section-accent: var(--primary-container); }
-.section-open--black { --section-accent: var(--primary); }
-
-.section-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-md);
-}
-
-.section-heading {
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--headline-size);
-  line-height: 1.2;
-  margin: var(--space-xs) 0 0 0;
-}
-
-.section-desc {
-  margin: var(--space-xs) 0 0 0;
-  color: var(--on-surface-variant);
-  max-width: 65ch;
-}
-
-/* Buttons */
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow-sm);
-  background: var(--background);
-  color: var(--on-surface);
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.btn:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn:active {
-  transform: translate(3px, 3px);
-  box-shadow: none;
-}
-
-.btn--primary {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.btn--primary:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.btn--blue:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn--small {
-  min-height: 36px;
-  padding: 0 var(--space-sm);
-  font-size: 0.8125rem;
-}
-
-/* Comparison Tabs & Panel */
-.tab-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
 }
 
 .tab-btn {
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  cursor: pointer;
-  box-shadow: var(--offset-shadow-sm);
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
-}
-
-.tab-btn:hover {
-  background: var(--surface-container-high);
-}
-
-.tab-btn.is-active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
 }
 
 .comparison-shell {
-  display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-  gap: var(--space-lg);
   align-items: start;
 }
 
 .panel-block {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container-low);
-  padding: var(--space-lg);
 }
 
-.panel-block--white {
-  background: var(--surface-white);
-}
+.panel-block--white { background: var(--surface-white); }
 
-.compare-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.compare-col {
-  border: var(--border-medium);
-  background: var(--surface-white);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.compare-col--accent {
-  background: var(--surface-container);
-}
-
-.compare-col-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: var(--border-medium);
-  padding-bottom: var(--space-xs);
-  gap: var(--space-sm);
-}
-
-.compare-col-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-}
-
-.compare-row {
-  border-bottom: 1px solid var(--outline-variant);
-  padding-bottom: var(--space-xs);
-}
-.compare-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.compare-row-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface-variant);
-  display: block;
-}
-
-.compare-row-val {
-  font-size: 0.9375rem;
-  margin-top: 2px;
-}
-
-/* Interactive Swap Test Simulator */
-.sim-box {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
+.compare-row-val { margin-top: 2px; }
 
 .sim-title {
   margin: 0;
@@ -510,64 +103,21 @@ button, input, select, textarea {
   border: var(--border-medium);
   background: var(--background);
   padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
 }
 
-.sim-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: center;
-}
+.sim-slots { gap: var(--space-sm); }
 
-.sim-slot {
-  border: var(--border-medium);
-  background: var(--surface-white);
-  padding: var(--space-xs) var(--space-sm);
-  min-width: 84px;
-  text-align: center;
-  font-weight: 700;
-}
+.sim-slot { min-width: 84px; }
 
-.sim-slot--swapped {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
+.sim-verdict--perm { border-left-color: var(--tertiary); }
 
-.sim-slot-role {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--on-surface-variant);
-  font-weight: 500;
-}
+.sim-verdict--comb { border-left-color: var(--positive); }
 
-.sim-verdict {
-  padding: var(--space-sm) var(--space-md);
-  border-left: 5px solid var(--tertiary);
-  background: var(--surface-container-low);
-  font-size: 0.9rem;
-}
-
-.sim-verdict--perm {
-  border-left-color: var(--tertiary);
-}
-
-.sim-verdict--comb {
-  border-left-color: var(--positive);
-}
-
-/* Stacked Combinatorial Symbols A_n^m / C_n^m */
 .math-expr {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: var(--surface-container);
   border: 1px solid var(--outline-variant);
-  padding: 1px 6px;
   border-radius: var(--rounded);
   line-height: 1.2;
 }
@@ -589,234 +139,49 @@ button, input, select, textarea {
   text-align: left;
 }
 
-/* Search & Filter Toolbar */
-.toolbar-panel {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
+.field-label { color: var(--on-surface); }
 
-.toolbar-inputs {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-  gap: var(--space-md);
-  align-items: end;
-}
-
-.field-group {
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.field-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface);
-}
-
-.input-control, .select-control {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-sm);
+.input-control,.select-control {
   border: 0;
   border-bottom: var(--border-thick);
-  background: var(--surface-white);
-  font-size: var(--body-size);
   border-radius: 0;
 }
 
-.select-control {
-  padding-right: var(--space-lg);
-}
+.select-control { padding-right: var(--space-lg); }
 
-.input-control:focus-visible, .select-control:focus-visible {
+.input-control:focus-visible,.select-control:focus-visible {
   border-bottom-color: var(--tertiary);
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-.filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
 .pill-btn {
   min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
   border: var(--border-medium);
   border-radius: var(--rounded);
-  background: var(--surface-white);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
-.pill-btn:hover {
-  background: var(--surface-container-high);
-}
-
-.pill-btn.is-active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  box-shadow: var(--offset-shadow-sm);
-}
-
-.results-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: 0.875rem;
-  color: var(--on-surface-variant);
-}
-
-/* Problem Cards List (One problem per row) */
-.card-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
-}
+.results-meta { color: var(--on-surface-variant); }
 
 .problem-card {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transition: transform var(--dur-short) var(--ease-out);
 }
 
-.problem-card.is-mastered {
-  background: var(--surface-container-low);
-}
-
-.card-accent-bar {
-  height: 8px;
-  width: 100%;
-  border-bottom: var(--border-medium);
-}
-.card-accent-bar--blue { background: var(--tertiary); }
-.card-accent-bar--red { background: var(--secondary); }
-.card-accent-bar--yellow { background: var(--primary-container); }
-.card-accent-bar--black { background: var(--primary); }
-
-.card-body {
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
-
-.card-top-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.tag-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
+.card-accent-bar { width: 100%; }
 
 .tag {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
   border: var(--border-medium);
-  padding: 2px 8px;
   border-radius: var(--rounded);
-  background: var(--surface-container);
-  color: var(--on-surface);
-}
-
-.tag--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.tag--yellow {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
 }
 
 .mastery-btn {
   min-height: 44px;
-  padding: 0 var(--space-sm);
   border: var(--border-medium);
   border-radius: var(--rounded);
-  background: var(--surface-white);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
-.mastery-btn:hover {
-  background: var(--surface-container-high);
-}
-
-.mastery-btn.is-done {
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-}
-
-.card-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-  line-height: 1.3;
-}
-
-.card-prompt {
-  margin: 0;
-  color: var(--on-surface);
-  font-size: 0.975rem;
-  line-height: 1.75;
-}
-
-.card-meta-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  font-size: 0.8125rem;
-  color: var(--on-surface-variant);
-  border-top: 1px dashed var(--outline-variant);
-  padding-top: var(--space-xs);
-}
-
-/* Accordion inside card */
-.accordion-trigger {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  border: var(--border-medium);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.85rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  text-align: left;
-}
+.card-prompt { color: var(--on-surface); }
 
 .accordion-trigger:hover {
   background: var(--primary-container);
@@ -826,363 +191,130 @@ button, input, select, textarea {
 .accordion-panel {
   border: var(--border-medium);
   border-top: 0;
-  background: var(--background);
-  padding: var(--space-md) var(--space-lg);
-  display: none;
-  gap: var(--space-md);
 }
 
-.accordion-panel.is-open {
-  display: grid;
-}
+.accordion-panel.is-open { display: grid; }
 
-.step-item {
-  border-left: 4px solid var(--tertiary);
-  padding: 2px 0 2px var(--space-sm);
-  font-size: 0.93rem;
-  line-height: 1.65;
-}
-
-.quote-box {
-  background: var(--surface-container);
-  border-left: 4px solid var(--primary);
-  padding: var(--space-xs) var(--space-sm);
-  font-size: 0.83rem;
-  color: var(--on-surface-variant);
-}
-
-/* Visual Diagrams & KaTeX Formula Panels inside Solutions */
-.visual-box {
-  background: var(--surface-white);
-  border: var(--border-medium);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
-}
-.visual-box-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-  border-bottom: 1.5px solid var(--outline-variant);
-  padding-bottom: var(--space-xs);
-}
-.visual-box-title {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.84rem;
-}
-.visual-caption {
-  font-size: 0.8rem;
-  color: var(--on-surface-variant);
-  margin: 0;
-}
 .formula-panel {
-  background: var(--surface-white);
   border: var(--border-medium);
   border-left: 6px solid var(--tertiary);
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
-}
-.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; margin: 0.2rem 0; }
-.math-fallback { font-family: var(--font-label); font-weight: 700; font-size: 0.96rem; line-height: 1.7; }
-.math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.2em; font-size: 0.88em; line-height: 1.1; }
-.math-frac-num { border-bottom: 1.5px solid currentColor; padding: 0 0.25em 1px; }
-.math-frac-den { padding: 1px 0.25em 0; }
-.math-boxed { border: 2px solid var(--outline); background: var(--primary-container); padding: 0 4px; }
-.branch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-sm); }
-.branch-card { border: var(--border-medium); padding: var(--space-sm); background: var(--background); display: grid; gap: 4px; font-size: 0.86rem; }
-.branch-card--ok { border-left: 6px solid var(--positive); background: var(--positive-container); color: var(--on-positive-container); }
-.branch-card--hi { border-left: 6px solid var(--tertiary); background: var(--surface-white); }
-.branch-card--warn { border-left: 6px solid var(--secondary); background: var(--warning-container); color: var(--on-surface); }
-.slot-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--font-label); font-weight: 700; }
-.slot-tile { border: var(--border-medium); background: var(--surface-white); padding: 4px 10px; text-align: center; display: inline-grid; gap: 2px; min-width: 66px; }
-.slot-tile small { font-size: 0.7rem; font-weight: 500; color: var(--on-surface-variant); }
-.slot-tile--yellow { background: var(--primary-container); color: var(--on-primary-container); }
-.slot-tile--blue { background: var(--tertiary); color: var(--on-tertiary); }
-.slot-tile--blue small { color: rgba(255,255,255,0.85); }
-.slot-tile--green { background: var(--positive-container); border-color: var(--positive); color: var(--on-positive-container); }
-.slot-tile--red { background: var(--secondary); color: #ffffff; }
-.slot-tile--red small { color: rgba(255,255,255,0.85); }
-
-.card-footer {
-  border-top: var(--border-medium);
-  background: var(--surface-container);
-  padding: var(--space-sm) var(--space-lg);
-  font-size: 0.78rem;
-  color: var(--on-surface-variant);
-  font-weight: 500;
 }
 
-/* Empty State */
-.empty-state {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-xl);
-  display: none;
-  gap: var(--space-md);
-  justify-items: start;
+.math-fallback {
+  font-size: 0.96rem;
+  line-height: 1.7;
 }
 
-.empty-state.is-visible {
-  display: grid;
+.branch-card--warn {
+  border-left: 6px solid var(--secondary);
+  background: var(--warning-container);
+  color: var(--on-surface);
 }
 
-/* SOP & Formula Strip */
-.sop-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.sop-card {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow-sm);
-  background: var(--surface-white);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-xs);
-  align-content: start;
-}
-
-.sop-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.9rem;
-}
-
-.sop-title {
-  margin: var(--space-xs) 0 0 0;
-  font-weight: 700;
-  font-size: 1rem;
-}
-
-.mantra-banner {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: var(--space-lg);
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: var(--space-lg);
-  align-items: center;
-}
-
-.mantra-quote {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 900;
-  font-size: clamp(1.15rem, 1rem + 0.6vw, 1.45rem);
-  line-height: 1.45;
-}
-
-.formula-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-xs);
-  font-size: 0.9rem;
-}
-
-.formula-list li {
-  background: var(--surface-white);
-  border: var(--border-medium);
-  padding: var(--space-xs) var(--space-sm);
+.slot-strip {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-xs);
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-label);
+  font-weight: 700;
 }
 
-/* Pitfall Checklist Cards */
-.pitfall-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-lg);
+.slot-tile {
+  border: var(--border-medium);
+  background: var(--surface-white);
+  padding: 4px 10px;
+  text-align: center;
+  display: inline-grid;
+  gap: 2px;
+  min-width: 66px;
 }
+
+.slot-tile small {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+
+.slot-tile--yellow {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.slot-tile--blue {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
+.slot-tile--blue small { color: rgba(255,255,255,0.85); }
+
+.slot-tile--green {
+  background: var(--positive-container);
+  border-color: var(--positive);
+  color: var(--on-positive-container);
+}
+
+.slot-tile--red {
+  background: var(--secondary);
+  color: #ffffff;
+}
+
+.slot-tile--red small { color: rgba(255,255,255,0.85); }
+
+.empty-state.is-visible { display: grid; }
+
+.mantra-banner { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+
+.formula-list { font-size: 0.9rem; }
 
 .pitfall-card {
   border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-sm);
   border-left: 10px solid var(--secondary);
 }
 
-.pitfall-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
+.table-wrap { box-shadow: var(--offset-shadow); }
 
-.pitfall-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-}
+.variant-table { font-size: 0.9rem; }
 
-.pitfall-row {
-  font-size: 0.9rem;
-  border-top: 1px solid var(--outline-variant);
-  padding-top: var(--space-xs);
-}
+.quiz-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-/* Variant Table */
-.table-wrap {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  overflow-x: auto;
-}
-
-.variant-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.9rem;
-}
-
-.variant-table thead th {
-  background: var(--surface-container-high);
-  border-bottom: var(--border-thick);
-  padding: var(--space-sm) var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  white-space: nowrap;
-}
-
-.variant-table tbody td {
-  border-bottom: 1px solid var(--outline-variant);
-  padding: var(--space-sm) var(--space-md);
-  vertical-align: top;
-}
-
-.variant-table tbody tr:hover {
-  background: var(--surface-container-low);
-}
-
-.table-jump-btn {
-  min-height: 36px;
-  padding: 2px 10px;
-  border: var(--border-medium);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.table-jump-btn:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-/* Quiz Generator */
-.quiz-fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-md);
-  align-items: end;
-}
 .quiz-actions {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-md);
   padding-top: var(--space-sm);
   border-top: 1.5px solid var(--outline-variant);
 }
+
 .inline-notice {
   border: var(--border-medium);
   border-left: 8px solid var(--tertiary);
-  background: var(--surface-white);
-  padding: var(--space-sm) var(--space-md);
-  font-weight: 700;
-  font-size: 0.9rem;
 }
+
 .inline-notice.is-warn {
   border-left-color: var(--secondary);
   background: var(--warning-container);
   color: var(--warning);
 }
-.quiz-paper-head {
-  border: var(--border-thick);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.quiz-sheet {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
-}
+
+.quiz-sheet { grid-template-columns: 1fr; }
+
 .quiz-question {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
 }
+
 .quiz-q-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
   border-bottom: var(--border-medium);
   padding-bottom: var(--space-xs);
 }
-.quiz-scratch-line {
-  display: none;
-  border-bottom: 2px dashed var(--outline-variant);
-  height: 2.5rem;
-}
-.quiz-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
 
-/* Footer */
+.quiz-scratch-line { display: none; }
+
 .site-footer {
-  border-top: var(--rule-heavy);
-  padding: var(--space-lg) 0 var(--space-xl) 0;
-  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-md);
-  font-size: 0.85rem;
-  color: var(--on-surface-variant);
 }
 
-/* Responsive Breakpoints */
 @media (max-width: 960px) {
   .masthead { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1233,6 +365,7 @@ button, input, select, textarea {
   <header class="masthead">
     <div>
       <div class="kicker-row">
+        <a class="btn btn--small" href="./index.html">← 返回专题目录</a>
         <span class="kicker-block">四年级秋季 · 第02讲</span>
         <span class="kicker-block kicker-block--blue">排列组合专题</span>
         <span class="flag-trio" aria-hidden="true">
@@ -1688,12 +821,8 @@ button, input, select, textarea {
 </div>
 
 <api-shim></api-shim>
+<script src="./study.js"></script>
 <script>
-// Helper to format combinatorial symbols cleanly without inner HTML vulnerabilities
-function fmtMath(str) {
-  return str;
-}
-
 // ============================================================
 // Grounded Datasets (100% traced to the two uploaded sources)
 // ============================================================
@@ -2148,30 +1277,13 @@ let appState = {
   quizStatusWarn: false
 };
 
-async function persistState() {
-  try {
-    if (typeof localStorage !== `undefined`) {
-      localStorage.setItem(`sports_perm_comb_v2`, JSON.stringify(appState));
-    }
-  } catch (e) {}
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
-      await window.notebookAppApi.setAppState({
-        activeTab: appState.activeTab,
-        simScenario: appState.simScenario,
-        category: appState.category,
-        statusFilter: appState.statusFilter,
-        masteredIds: appState.masteredIds,
-        expandedIds: appState.expandedIds,
-        quizConfig: appState.quizConfig,
-        quizIds: appState.quizIds,
-        quizShowAllAnswers: appState.quizShowAllAnswers
-      });
-    }
-  } catch (err) {
-    // Graceful degradation if host API throws
-  }
-}
+const storage = Study.store('sports_perm_comb_v2', appState, {
+  activeTab: Object.keys(COMPARE_TABS), simScenario: Object.keys(SIM_SCENARIOS),
+  category: ['全部', ...PROBLEMS.map(p => p.category)],
+  statusFilter: ['all', 'mastered', 'unmastered'],
+  masteredIds: Study.ids(PROBLEMS), expandedIds: Study.ids(PROBLEMS), quizIds: Study.ids(PROBLEMS)
+});
+const persistState = storage.save;
 
 // Helper to render math text safely with stacked A/C tags
 function formatMathHTML(text) {
@@ -2183,46 +1295,6 @@ function formatMathHTML(text) {
   return escaped.replace(/\b([AC])\((\d+|n),(\s*[\w-]+)\)/g, function (_, letter, n, m) {
     return `<span class="comb-sym">${letter}<span class="comb-indices"><span>${m.trim()}</span><span>${n}</span></span></span>`;
   });
-}
-
-function mathFallbackHtml(tex) {
-  let s = String(tex || ``);
-  s = s.replace(/\\text\{([^{}]*)\}/g, `$1`);
-  s = s.replace(/\\Rightarrow/g, `⇒`);
-  s = s.replace(/\\times/g, `×`);
-  s = s.replace(/\\div/g, `÷`);
-  s = s.replace(/\\ne/g, `≠`);
-  s = s.replace(/\\dots/g, `…`);
-  s = s.replace(/\\qquad/g, ` &nbsp;&nbsp; `);
-  s = s.replace(/\\quad/g, ` &nbsp; `);
-  s = s.replace(/\\[;,]/g, ` `);
-  s = s.replace(/([AC])_\{([^{}]+)\}\^\{([^{}]+)\}/g, `<span class="comb-sym">$1<span class="comb-indices"><span>$3</span><span>$2</span></span></span>`);
-  s = s.replace(/([AC])_(\d+|n)\^(\d+|m)/g, `<span class="comb-sym">$1<span class="comb-indices"><span>$3</span><span>$2</span></span></span>`);
-  s = s.replace(/_\{([^{}]+)\}/g, `<sub>$1</sub>`);
-  s = s.replace(/\^\{([^{}]+)\}/g, `<sup>$1</sup>`);
-  for (let pass = 0; pass < 3; pass++) {
-    s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, `<span class="math-frac"><span class="math-frac-num">$1</span><span class="math-frac-den">$2</span></span>`);
-    s = s.replace(/\\boxed\{([^{}]+)\}/g, `<span class="math-boxed">$1</span>`);
-  }
-  s = s.replace(/\\\\/g, `<br>`);
-  s = s.replace(/\{|\}/g, ``);
-  return `<span class="math-fallback">${s}</span>`;
-}
-
-function renderMath(tex, displayMode) {
-  if (!tex) return ``;
-  if (window.katex && typeof window.katex.renderToString === `function`) {
-    try {
-      return window.katex.renderToString(tex, {
-        displayMode: Boolean(displayMode),
-        throwOnError: false,
-        strict: false
-      });
-    } catch (e) {
-      return mathFallbackHtml(tex);
-    }
-  }
-  return mathFallbackHtml(tex);
 }
 
 const PROBLEM_FORMULAS = {
@@ -2720,9 +1792,7 @@ function renderProblemCards() {
 
   if (emptyEl) emptyEl.classList.remove(`is-visible`);
 
-  grid.innerHTML = list.map(function (p) {
-    const isMastered = appState.masteredIds.indexOf(p.id) !== -1;
-    const isExpanded = appState.expandedIds.indexOf(p.id) !== -1;
+  Study.cards(grid, list, function(p) {
 
     const stepsHtml = p.steps.map(function (s) {
       return `<div class="step-item">${formatMathHTML(s)}</div>`;
@@ -2747,7 +1817,7 @@ function renderProblemCards() {
     ` : ``;
 
     return `
-      <article class="problem-card ${isMastered ? `is-mastered` : ``}" id="card-${p.id}">
+      <article class="problem-card" id="card-${p.id}">
         <div>
           <div class="card-accent-bar card-accent-bar--${p.accent}" aria-hidden="true"></div>
           <div class="card-body">
@@ -2758,10 +1828,9 @@ function renderProblemCards() {
                 ${visualObj ? `<span class="tag tag--yellow">含直观图解</span>` : ``}
               </div>
               <button type="button"
-                class="mastery-btn ${isMastered ? `is-done` : ``}"
-                aria-pressed="${isMastered ? `true` : `false`}"
-                onclick="toggleMastered('${p.id}')">
-                <span>${isMastered ? `✓ 已掌握` : `○ 待复习`}</span>
+                class="mastery-btn"
+                data-done="✓ 已掌握" data-todo="○ 待复习" onclick="toggleMastered('${p.id}')">
+                <span></span>
               </button>
             </div>
 
@@ -2774,13 +1843,12 @@ function renderProblemCards() {
 
             <div>
               <button type="button"
-                class="accordion-trigger"
-                aria-expanded="${isExpanded ? `true` : `false`}"
+                class="accordion-trigger" data-open="收起分步解析、图解与原文依据" data-closed="展开分步解析、图解与公式"
                 onclick="toggleAccordion('${p.id}')">
-                <span>${isExpanded ? `收起分步解析、图解与原文依据` : `展开分步解析、图解与公式`}</span>
-                <span aria-hidden="true">${isExpanded ? `▲` : `▼`}</span>
+                <span></span>
+                <span aria-hidden="true"></span>
               </button>
-              <div class="accordion-panel ${isExpanded ? `is-open` : ``}">
+              <div class="accordion-panel" hidden>
                 ${visualBlockHtml}
                 ${formulaBlockHtml}
                 <div>
@@ -2803,7 +1871,7 @@ function renderProblemCards() {
         </footer>
       </article>
     `;
-  }).join(``);
+  }, { open: appState.expandedIds, marked: appState.masteredIds });
 }
 
 // ============================================================
@@ -2841,42 +1909,21 @@ function clearAllFilters() {
 }
 
 function toggleMastered(id) {
-  const idx = appState.masteredIds.indexOf(id);
-  if (idx === -1) {
-    appState.masteredIds.push(id);
-  } else {
-    appState.masteredIds.splice(idx, 1);
-  }
+  Study.toggle(appState.masteredIds, id);
   renderProgressKPI();
   renderProblemCards();
+  renderQuizOutput();
   persistState();
 }
 
 function toggleAccordion(id) {
-  const idx = appState.expandedIds.indexOf(id);
-  if (idx === -1) {
-    appState.expandedIds.push(id);
-  } else {
-    appState.expandedIds.splice(idx, 1);
-  }
+  Study.toggle(appState.expandedIds, id);
   renderProblemCards();
   persistState();
 }
 
 function expandAllVisible(open) {
-  const visible = getFilteredProblems();
-  if (open) {
-    visible.forEach(function (p) {
-      if (appState.expandedIds.indexOf(p.id) === -1) {
-        appState.expandedIds.push(p.id);
-      }
-    });
-  } else {
-    const visibleIds = visible.map(function (p) { return p.id; });
-    appState.expandedIds = appState.expandedIds.filter(function (id) {
-      return visibleIds.indexOf(id) === -1;
-    });
-  }
+  appState.expandedIds = Study.expand(appState.expandedIds, getFilteredProblems(), open);
   renderProblemCards();
   persistState();
 }
@@ -2911,6 +1958,7 @@ function handleResetProgress(btn) {
   appState.masteredIds = [];
   renderProgressKPI();
   renderProblemCards();
+  renderQuizOutput();
   persistState();
 }
 
@@ -2918,22 +1966,12 @@ function handleResetProgress(btn) {
 // Offline Auto-Quiz Generator
 // ============================================================
 function updateQuizConfig() {
-  const catEl = document.getElementById(`quiz-category`);
-  const stgEl = document.getElementById(`quiz-stage`);
-  const cntEl = document.getElementById(`quiz-count`);
-  if (catEl) appState.quizConfig.category = catEl.value;
-  if (stgEl) appState.quizConfig.stage = stgEl.value;
-  if (cntEl) appState.quizConfig.count = cntEl.value === `all` ? `all` : (parseInt(cntEl.value, 10) || 5);
+  Study.quizControls(appState.quizConfig, true);
   persistState();
 }
 
 function syncQuizControlsUI() {
-  const catEl = document.getElementById(`quiz-category`);
-  const stgEl = document.getElementById(`quiz-stage`);
-  const cntEl = document.getElementById(`quiz-count`);
-  if (catEl) catEl.value = appState.quizConfig.category || `全部`;
-  if (stgEl) stgEl.value = appState.quizConfig.stage || `全部`;
-  if (cntEl) cntEl.value = String(appState.quizConfig.count || 5);
+  Study.quizControls(appState.quizConfig);
 }
 
 function matchQuizStage(p, stageFilter) {
@@ -2943,7 +1981,7 @@ function matchQuizStage(p, stageFilter) {
 }
 
 function generateQuiz() {
-  updateQuizConfig();
+  Study.quizControls(appState.quizConfig, true);
   const cfg = appState.quizConfig;
   const pool = PROBLEMS.filter(function (p) {
     if (cfg.category !== `全部` && p.category !== cfg.category) return false;
@@ -2951,57 +1989,19 @@ function generateQuiz() {
     return true;
   });
 
-  if (pool.length === 0) {
-    appState.quizIds = [];
-    appState.quizStatusMsg = `当前筛选条件下暂无匹配原题，请放宽模型分类或阶段范围后重试。`;
-    appState.quizStatusWarn = true;
-    renderQuizOutput();
-    persistState();
-    return;
-  }
-
-  const shuffled = pool.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = shuffled[i];
-    shuffled[i] = shuffled[j];
-    shuffled[j] = tmp;
-  }
-
-  const isAll = cfg.count === `all`;
-  const reqCount = isAll ? shuffled.length : (parseInt(cfg.count, 10) || 5);
-  const selected = shuffled.slice(0, Math.min(reqCount, shuffled.length));
-  appState.quizIds = selected.map(function (p) { return p.id; });
-  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizIds.slice() : [];
-
-  if (isAll) {
-    appState.quizStatusMsg = `已抽取当前筛选条件下的全部 ${selected.length} 道原题组成试卷。`;
-    appState.quizStatusWarn = false;
-  } else if (pool.length < reqCount) {
-    appState.quizStatusMsg = `当前符合条件的原题共 ${pool.length} 道（少于期望的 ${reqCount} 道），已为您抽取全部 ${selected.length} 道。`;
-    appState.quizStatusWarn = true;
-  } else {
-    appState.quizStatusMsg = `已从 ${pool.length} 道符合条件的原题中随机抽取 ${selected.length} 道组成试卷。`;
-    appState.quizStatusWarn = false;
-  }
-
+  Study.generate(appState, pool, `当前筛选条件下暂无匹配原题，请放宽模型分类或阶段范围后重试。`);
   renderQuizOutput();
   persistState();
 }
 
 function toggleAllQuizAnswers() {
-  appState.quizShowAllAnswers = !appState.quizShowAllAnswers;
-  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizIds.slice() : [];
+  Study.toggleAnswers(appState);
   renderQuizOutput();
   persistState();
 }
 
 function toggleSingleQuizAnswer(id) {
-  const idx = appState.quizOpenAnswerIds.indexOf(id);
-  if (idx === -1) appState.quizOpenAnswerIds.push(id);
-  else appState.quizOpenAnswerIds.splice(idx, 1);
-  appState.quizShowAllAnswers = appState.quizIds.length > 0 &&
-    appState.quizIds.every(function (qid) { return appState.quizOpenAnswerIds.indexOf(qid) !== -1; });
+  Study.toggleAnswers(appState, id);
   renderQuizOutput();
   persistState();
 }
@@ -3028,7 +2028,7 @@ function renderQuizOutput() {
     .map(function (id) { return PROBLEMS.find(function (p) { return p.id === id; }); })
     .filter(Boolean);
 
-  const cfg = appState.quizConfig;
+  const cfg = appState.paperConfig;
   if (metaEl) metaEl.textContent = `出题范围：${cfg.category} · ${cfg.stage} · 共 ${items.length} 道`;
   const doneCount = items.filter(function (p) { return appState.masteredIds.indexOf(p.id) !== -1; }).length;
   if (scoreEl) scoreEl.textContent = `已掌握：${doneCount} / ${items.length} 题`;
@@ -3039,9 +2039,7 @@ function renderQuizOutput() {
     return;
   }
 
-  out.innerHTML = items.map(function (p, idx) {
-    const isOpen = appState.quizShowAllAnswers || appState.quizOpenAnswerIds.indexOf(p.id) !== -1;
-    const isMastered = appState.masteredIds.indexOf(p.id) !== -1;
+  Study.cards(out, items, function(p) {
     const visualObj = buildProblemVisual(p.id);
     const formulaTex = PROBLEM_FORMULAS[p.id] || ``;
     const stepsHtml = p.steps.map(function (s) {
@@ -3052,7 +2050,7 @@ function renderQuizOutput() {
       <article class="quiz-question">
         <div class="quiz-q-head">
           <div class="tag-group">
-            <span class="tag tag--black">第 ${idx + 1} 题</span>
+            <span class="tag tag--black"></span>
             <span class="tag tag--blue">${p.category}</span>
             <span class="tag">${p.stage}</span>
           </div>
@@ -3062,10 +2060,10 @@ function renderQuizOutput() {
         <p class="card-prompt">${formatMathHTML(p.prompt)}</p>
         <div class="quiz-scratch-line" aria-hidden="true"></div>
         <div class="quiz-item-actions no-print">
-          <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${p.id}')">${isOpen ? `隐藏本题解析` : `查看本题答案与解析`}</button>
-          <button type="button" class="mastery-btn ${isMastered ? `is-done` : ``}" onclick="toggleMastered('${p.id}');renderQuizOutput();">${isMastered ? `✓ 已掌握` : `○ 标记已掌握`}</button>
+          <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${p.id}')" data-closed="查看本题答案与解析" data-open="隐藏本题解析"></button>
+          <button type="button" class="mastery-btn" data-done="✓ 已掌握" data-todo="○ 标记已掌握" onclick="toggleMastered('${p.id}')"></button>
         </div>
-        <div class="accordion-panel" ${isOpen ? `` : `hidden`}>
+        <div class="accordion-panel" hidden>
           ${formulaTex ? `<div class="formula-panel">${renderMath(formulaTex, true)}</div>` : ``}
           ${visualObj ? `<div class="visual-box"><div class="visual-box-head"><span class="visual-box-title">${visualObj.title}</span><span class="tag tag--blue">${visualObj.tag}</span></div>${visualObj.html}</div>` : ``}
           <div class="formula-banner">${formatMathHTML(p.formula)}</div>
@@ -3073,7 +2071,7 @@ function renderQuizOutput() {
         </div>
       </article>
     `;
-  }).join(``);
+  }, { open: appState.quizOpenAnswerIds, marked: appState.masteredIds, numbering: 'quiz' });
 }
 
 function printQuiz() {
@@ -3088,7 +2086,7 @@ function exportQuizTxt() {
 
   const lines = [
     `《运动会筹划 · 排列组合》专项练习卷`,
-    `筛选条件：${appState.quizConfig.category} | ${appState.quizConfig.stage} | 共 ${items.length} 题`,
+    `筛选条件：${appState.paperConfig.category} | ${appState.paperConfig.stage} | 共 ${items.length} 题`,
     `============================================================`,
     ``
   ];
@@ -3107,61 +2105,18 @@ function exportQuizTxt() {
     lines.push(``);
   });
 
-  const content = lines.join(`\n`);
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
-      window.notebookAppApi.triggerFileDownload({ content: content, contentType: `text/plain`, encoding: `UTF-8`, filename: `运动会筹划-排列组合练习卷.txt` });
-      return;
-    }
-  } catch (e) {}
-  try {
-    const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement(`a`);
-    a.href = url;
-    a.download = `运动会筹划-排列组合练习卷.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  } catch (e) {}
+  return Study.download(lines.join('\n'), '运动会筹划-排列组合练习卷.txt');
 }
 
 // ============================================================
 // Initialization
 // ============================================================
 async function initApp() {
-  let saved = null;
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
-      saved = await window.notebookAppApi.getAppState();
-    }
-  } catch (err) {}
-  if (!saved) {
-    try {
-      const raw = localStorage.getItem(`sports_perm_comb_v2`);
-      if (raw) saved = JSON.parse(raw);
-    } catch (e) {}
+  await storage.load();
+  const tab = new URLSearchParams(location.search).get('tab');
+  if (Object.keys(COMPARE_TABS).includes(tab)) {
+    appState.activeTab = tab;
   }
-
-  if (saved && typeof saved === `object`) {
-    if (saved.activeTab && COMPARE_TABS[saved.activeTab]) appState.activeTab = saved.activeTab;
-    if (saved.simScenario && SIM_SCENARIOS[saved.simScenario]) appState.simScenario = saved.simScenario;
-    if (typeof saved.category === `string`) appState.category = saved.category;
-    if (typeof saved.statusFilter === `string`) appState.statusFilter = saved.statusFilter;
-    if (Array.isArray(saved.masteredIds)) appState.masteredIds = saved.masteredIds;
-    if (Array.isArray(saved.expandedIds)) appState.expandedIds = saved.expandedIds;
-    if (saved.quizConfig && typeof saved.quizConfig === `object`) {
-      appState.quizConfig = {
-        category: saved.quizConfig.category || `全部`,
-        stage: saved.quizConfig.stage || `全部`,
-        count: saved.quizConfig.count === `all` ? `all` : (parseInt(saved.quizConfig.count, 10) || 5)
-      };
-    }
-    if (Array.isArray(saved.quizIds)) appState.quizIds = saved.quizIds;
-    if (typeof saved.quizShowAllAnswers === `boolean`) appState.quizShowAllAnswers = saved.quizShowAllAnswers;
-  }
-
   const statusEl = document.getElementById(`status-filter`);
   if (statusEl) statusEl.value = appState.statusFilter;
 
@@ -3194,22 +2149,14 @@ async function initApp() {
     renderQuizOutput();
   }
 
-  if (urlItem) {
-    const targetCard = document.getElementById(`card-` + urlItem);
-    if (targetCard && typeof targetCard.scrollIntoView === `function`) {
-      targetCard.scrollIntoView({ behavior: `smooth`, block: `center` });
-    }
-  } else if (urlQ) {
-    const sec = document.getElementById(`sec-explorer-title`);
-    if (sec && typeof sec.scrollIntoView === `function`) sec.scrollIntoView({ behavior: `smooth`, block: `start` });
-  }
+  if (document.getElementById('card-' + urlItem)) Study.scrollTo('card-' + urlItem);
+  else if (urlQ) Study.scrollTo('sec-explorer-title');
 
-  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
-    window.notebookAppApi.notifyAppReady();
-  }
+  if (Object.keys(COMPARE_TABS).includes(tab) && !urlItem && !urlQ) Study.scrollTo('sec-compare-title');
+  Study.ready();
 }
 
-initApp();
+document.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>
