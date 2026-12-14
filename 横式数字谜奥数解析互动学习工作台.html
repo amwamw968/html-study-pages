@@ -8,107 +8,40 @@
 <title>横式数字谜：全题型解析与破题策略工作台</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.2/dist/katex.min.js"></script>
+<link rel="stylesheet" href="./study.css">
 <style>
 :root {
-  color-scheme: light;
-
-  /* 1. Bauhaus surfaces & ink */
-  --background: #f5f0e8;
   --surface-container-low: #f2ede5;
   --surface-container: #eee9e0;
   --surface-container-high: #e8e3da;
-  --surface-white: #ffffff;
-
   --on-surface: #1a1a1a;
   --on-surface-variant: #4a4a4a;
-
   --outline: #1a1a1a;
   --outline-variant: #d0cbc3;
-
   --primary: #1a1a1a;
   --on-primary: #ffffff;
   --primary-container: #ffcc00;
   --on-primary-container: #1a1a1a;
-  --secondary: #e63b2e;
   --on-secondary: #ffffff;
-  --tertiary: #0055ff;
-  --on-tertiary: #ffffff;
   --error: #cc0000;
-  --on-error: #ffffff;
-
-  /* Data series */
   --data-1: #e63b2e;
   --data-2: #0055ff;
   --data-3: #1a1a1a;
   --data-4: #9a7300;
   --data-context: #b5afa5;
-
-  /* Fonts (Noto Sans SC listed first for CJK) */
-  --font-headline: 'Noto Sans SC', 'Space Grotesk', sans-serif;
-  --font-body: 'Noto Sans SC', 'Inter', sans-serif;
-  --font-label: 'Space Grotesk', 'Noto Sans SC', sans-serif;
-
-  /* Shape */
   --rounded: 0.125rem;
   --rounded-lg: 0.25rem;
   --rounded-full: 0.75rem;
-
-  /* Style effects */
-  --border-thick: 3px solid var(--outline);
-  --border-medium: 2px solid var(--outline);
   --offset-shadow: 5px 5px 0 var(--outline);
   --offset-shadow-sm: 3px 3px 0 var(--outline);
-  --rule-heavy: 6px solid var(--outline);
-
-  /* 2. Shared semantic & scale tokens */
   --positive: #156d3f;
   --on-positive: #ffffff;
   --positive-container: #d8efe0;
   --on-positive-container: #114b2c;
   --warning: #8f5800;
   --warning-container: #fff3c4;
-  --focus: #0055ff;
-
-  /* Type scale (Dashboard / Tool tighter ratio) */
-  --display-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.75rem);
-  --headline-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
-  --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.2rem);
-  --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
-  --label-size: 0.75rem;
-
-  /* Spacing scale (4pt base) */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2.5rem;
-  --space-2xl: 4rem;
-
-  /* Motion */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
-}
-
-/* Base reset */
-*, *::before, *::after { box-sizing: border-box; }
-html, body { overflow-x: clip; margin: 0; padding: 0; }
-header { position: static !important; }
-
-body {
-  background-color: var(--background);
-  color: var(--on-surface);
-  font-family: var(--font-body);
-  font-size: var(--body-size);
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
-button, input, select, textarea {
-  font-family: inherit;
-  color: inherit;
 }
 
 :focus-visible {
@@ -116,199 +49,20 @@ button, input, select, textarea {
   outline-offset: 2px;
 }
 
-.page-grid {
-  display: grid;
-  gap: var(--space-xl);
-  padding: var(--space-lg);
-  max-width: 1240px;
-  margin: 0 auto;
-  overflow: hidden;
-}
-.page-grid * { min-width: 0; }
+.title { color: var(--on-surface); }
 
-/* Masthead / Header */
-.masthead {
-  border-top: var(--rule-heavy);
-  border-bottom: var(--border-thick);
-  padding: var(--space-lg) 0;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-lg);
-  align-items: end;
-}
+.lede { max-width: 65ch; }
 
-.kicker-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: center;
-  margin-bottom: var(--space-md);
-}
-
-.kicker-block {
-  display: inline-block;
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  background: var(--primary);
-  color: var(--on-primary);
-  padding: var(--space-xs) var(--space-sm);
-  border: var(--border-medium);
-}
-
-.kicker-block--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.kicker-block--yellow {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.kicker-block--red {
-  background: var(--secondary);
-  color: var(--on-secondary);
-}
-
-.flag-trio {
-  display: inline-flex;
-  gap: var(--space-xs);
-  align-items: center;
-}
-
-.flag-swatch {
-  width: 14px;
-  height: 18px;
-  border: var(--border-medium);
-  display: inline-block;
-}
-.flag-swatch--red { background: var(--secondary); }
-.flag-swatch--yellow { background: var(--primary-container); }
-.flag-swatch--blue { background: var(--tertiary); }
-
-.title {
-  font-family: var(--font-headline);
-  font-weight: 900;
-  font-size: var(--display-size);
-  line-height: 1.12;
-  margin: 0 0 var(--space-sm) 0;
-  color: var(--on-surface);
-}
-
-.title mark {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: 0 var(--space-xs);
-  box-decoration-break: clone;
-}
-
-.lede {
-  margin: 0;
-  color: var(--on-surface-variant);
-  max-width: 65ch;
-}
-
-.source-pill-box {
-  background: var(--surface-container-low);
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
-}
-
-.source-pill-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-
-.source-pill-title {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  margin: 0;
-  color: var(--on-surface);
-}
-
-.sync-badge {
-  font-family: var(--font-label);
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border: 1.5px solid var(--outline);
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-}
-
-.source-list {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.875rem;
-  color: var(--on-surface-variant);
-}
-
-/* KPI Summary Row */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-lg);
-}
+.source-pill-title { color: var(--on-surface); }
 
 .kpi-block {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container-low);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-sm);
 }
 
-.kpi-block--highlight {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
+.kpi-block--highlight .kpi-label { color: var(--on-primary-container); }
 
-.kpi-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface-variant);
-}
-
-.kpi-block--highlight .kpi-label {
-  color: var(--on-primary-container);
-}
-
-.kpi-value {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi-sub {
-  font-size: 0.85rem;
-  color: var(--on-surface-variant);
-}
-
-.kpi-block--highlight .kpi-sub {
-  color: var(--on-primary-container);
-}
-
-.kpi-footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-xs);
-}
+.kpi-block--highlight .kpi-sub { color: var(--on-primary-container); }
 
 .inline-toast {
   font-size: 0.8rem;
@@ -317,215 +71,31 @@ button, input, select, textarea {
   min-height: 1.25em;
 }
 
-.progress-track {
-  width: 100%;
-  height: 12px;
-  border: var(--border-medium);
-  background: var(--surface-white);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--tertiary);
-  transition: width var(--dur-short) var(--ease-out);
-}
-
-/* Section Openings (One-accent rule) */
-.section-open {
-  border-top: var(--space-sm) solid var(--section-accent, var(--tertiary));
-  padding-top: var(--space-lg);
-  display: grid;
-  gap: var(--space-lg);
-}
-
-.section-open--blue { --section-accent: var(--tertiary); }
-.section-open--red { --section-accent: var(--secondary); }
-.section-open--yellow { --section-accent: var(--primary-container); }
-.section-open--black { --section-accent: var(--primary); }
-
-.section-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-md);
-}
-
-.section-heading {
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--headline-size);
-  line-height: 1.2;
-  margin: var(--space-xs) 0 0 0;
-}
-
-.section-desc {
-  margin: var(--space-xs) 0 0 0;
-  color: var(--on-surface-variant);
-  max-width: 68ch;
-}
-
-/* Buttons */
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow-sm);
-  background: var(--background);
-  color: var(--on-surface);
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.btn:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn:active {
-  transform: translate(3px, 3px);
-  box-shadow: none;
-}
-
-.btn--primary {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.btn--primary:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.btn--blue:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.btn--small {
-  min-height: 36px;
-  padding: 0 var(--space-sm);
-  font-size: 0.8125rem;
-}
-
-/* Comparison Tabs & Panel */
-.tab-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
 }
 
 .tab-btn {
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.875rem;
   border: var(--border-thick);
   border-radius: var(--rounded);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  cursor: pointer;
-  box-shadow: var(--offset-shadow-sm);
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
-}
-
-.tab-btn:hover {
-  background: var(--surface-container-high);
-}
-
-.tab-btn.is-active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
 }
 
 .comparison-shell {
-  display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: var(--space-lg);
   align-items: start;
 }
 
 .panel-block {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container-low);
-  padding: var(--space-lg);
 }
 
-.compare-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
-}
+.compare-col { align-content: start; }
 
-.compare-col {
-  border: var(--border-medium);
-  background: var(--surface-white);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
-  align-content: start;
-}
+.compare-col-head { flex-wrap: wrap; }
 
-.compare-col--accent {
-  background: var(--surface-container);
-}
-
-.compare-col-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: var(--border-medium);
-  padding-bottom: var(--space-xs);
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
-.compare-col-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-}
-
-.compare-row {
-  border-bottom: 1px solid var(--outline-variant);
-  padding-bottom: var(--space-xs);
-}
-.compare-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.compare-row-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface-variant);
-  display: block;
-}
-
-.compare-row-val {
-  font-size: 0.9375rem;
-  margin-top: 3px;
-}
+.compare-row-val { margin-top: 3px; }
 
 .strategy-step-list {
   margin: 4px 0 0 0;
@@ -543,44 +113,17 @@ button, input, select, textarea {
   margin-top: 4px;
 }
 
-/* Interactive Transformation Simulator */
-.sim-box {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
-
 .sim-stage {
   border: var(--border-medium);
   background: var(--background);
   padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
 }
 
-.sim-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  align-items: center;
-}
+.sim-slots { gap: var(--space-xs); }
 
 .sim-slot {
-  border: var(--border-medium);
-  background: var(--surface-white);
-  padding: var(--space-xs) var(--space-sm);
   min-width: 72px;
-  text-align: center;
-  font-weight: 700;
   font-family: var(--font-label);
-}
-
-.sim-slot--swapped {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
 }
 
 .sim-slot--eliminated {
@@ -590,14 +133,6 @@ button, input, select, textarea {
   opacity: 0.72;
 }
 
-.sim-slot-role {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--on-surface-variant);
-  font-weight: 500;
-}
-
-/* Vertical cryptarithm grid inside simulator */
 .vertical-calc {
   display: inline-grid;
   grid-template-columns: repeat(6, 2rem);
@@ -638,13 +173,6 @@ button, input, select, textarea {
   margin: 2px 0;
 }
 
-.sim-verdict {
-  padding: var(--space-sm) var(--space-md);
-  border-left: 5px solid var(--tertiary);
-  background: var(--surface-container-low);
-  font-size: 0.9rem;
-}
-
 .sim-verdict--active {
   border-left-color: var(--positive);
   background: var(--positive-container);
@@ -664,17 +192,11 @@ button, input, select, textarea {
   gap: var(--space-xs);
 }
 
-/* Math & Cryptarithm Formatting */
 .math-expr {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: var(--surface-container);
   border: 1px solid var(--outline-variant);
-  padding: 1px 6px;
   border-radius: var(--rounded);
   line-height: 1.25;
 }
@@ -724,123 +246,37 @@ button, input, select, textarea {
   font-weight: 700;
 }
 
-/* Search & Filter Toolbar */
-.toolbar-panel {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-container);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
+.field-label { color: var(--on-surface); }
 
-.toolbar-inputs {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-  gap: var(--space-md);
-  align-items: end;
-}
-
-.field-group {
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.field-label {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  color: var(--on-surface);
-}
-
-.input-control, .select-control {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-sm);
+.input-control,.select-control {
   border: 0;
   border-bottom: var(--border-thick);
-  background: var(--surface-white);
-  font-size: var(--body-size);
   border-radius: 0;
 }
 
-.select-control {
-  padding-right: var(--space-lg);
-}
+.select-control { padding-right: var(--space-lg); }
 
-.input-control:focus-visible, .select-control:focus-visible {
+.input-control:focus-visible,.select-control:focus-visible {
   border-bottom-color: var(--tertiary);
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-.filter-rows-split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
 .pill-btn {
-  min-height: 40px;
-  padding: var(--space-xs) var(--space-md);
   border: var(--border-medium);
   border-radius: var(--rounded);
-  background: var(--surface-white);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
-}
-
-.pill-btn:hover {
-  background: var(--surface-container-high);
-}
-
-.pill-btn.is-active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  box-shadow: var(--offset-shadow-sm);
 }
 
 .results-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: 0.875rem;
   color: var(--on-surface-variant);
   border-top: 1px solid var(--outline-variant);
   padding-top: var(--space-sm);
 }
 
-/* Problem Cards List (One problem per row) */
-.card-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
-}
-
 .problem-card {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-}
-
-.problem-card.is-mastered {
-  background: var(--surface-container-low);
 }
 
 .problem-card.is-highlighted {
@@ -848,60 +284,11 @@ button, input, select, textarea {
   box-shadow: 6px 6px 0 var(--tertiary);
 }
 
-.card-accent-bar {
-  height: 8px;
-  width: 100%;
-  border-bottom: var(--border-medium);
-}
-.card-accent-bar--blue { background: var(--tertiary); }
-.card-accent-bar--red { background: var(--secondary); }
-.card-accent-bar--yellow { background: var(--primary-container); }
-.card-accent-bar--black { background: var(--primary); }
-
-.card-body {
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
-}
-
-.card-top-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.tag-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
+.card-accent-bar { width: 100%; }
 
 .tag {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
   border: var(--border-medium);
-  padding: 2px 8px;
   border-radius: var(--rounded);
-  background: var(--surface-container);
-  color: var(--on-surface);
-}
-
-.tag--blue {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
-}
-
-.tag--red {
-  background: var(--secondary);
-  color: var(--on-secondary);
-}
-
-.tag--yellow {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
 }
 
 .tag--black {
@@ -916,72 +303,13 @@ button, input, select, textarea {
 }
 
 .mastery-btn {
-  min-height: 40px;
-  padding: 0 var(--space-sm);
   border: var(--border-medium);
   border-radius: var(--rounded);
-  background: var(--surface-white);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
-.mastery-btn:hover {
-  background: var(--surface-container-high);
-}
+.card-prompt { color: var(--on-surface); }
 
-.mastery-btn.is-done {
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-}
-
-.card-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-  line-height: 1.3;
-}
-
-.card-prompt {
-  margin: 0;
-  color: var(--on-surface);
-  font-size: 0.975rem;
-  line-height: 1.75;
-}
-
-.card-meta-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  font-size: 0.8125rem;
-  color: var(--on-surface-variant);
-  border-top: 1px dashed var(--outline-variant);
-  padding-top: var(--space-xs);
-}
-
-/* Accordion inside card */
-.accordion-trigger {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  border: var(--border-medium);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.85rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  text-align: left;
-  transition: background-color var(--dur-micro) var(--ease-out);
-}
+.accordion-trigger { transition: background-color var(--dur-micro) var(--ease-out); }
 
 .accordion-trigger:hover {
   background: var(--primary-container);
@@ -991,15 +319,9 @@ button, input, select, textarea {
 .accordion-panel {
   border: var(--border-medium);
   border-top: 0;
-  background: var(--background);
-  padding: var(--space-md) var(--space-lg);
-  display: none;
-  gap: var(--space-md);
 }
 
-.accordion-panel.is-open {
-  display: grid;
-}
+.accordion-panel.is-open { display: grid; }
 
 .breakthrough-callout {
   background: var(--surface-white);
@@ -1010,12 +332,8 @@ button, input, select, textarea {
 }
 
 .answer-callout {
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-  border: 1.5px solid var(--positive);
   padding: var(--space-xs) var(--space-sm);
   font-weight: 700;
-  font-size: 0.94rem;
 }
 
 .answer-callout--missing {
@@ -1026,97 +344,26 @@ button, input, select, textarea {
   font-size: 0.875rem;
 }
 
-.step-item {
-  border-left: 4px solid var(--tertiary);
-  padding: 2px 0 2px var(--space-sm);
-  font-size: 0.93rem;
-  line-height: 1.65;
-}
-
-.quote-box {
-  background: var(--surface-container);
-  border-left: 4px solid var(--primary);
-  padding: var(--space-xs) var(--space-sm);
-  font-size: 0.83rem;
-  color: var(--on-surface-variant);
-}
-
-/* Rich Visual Diagrams & KaTeX Formulas inside Problem Solutions */
 .solution-visual-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
 }
 
-.visual-box {
-  background: var(--surface-white);
-  border: var(--border-medium);
-  box-shadow: var(--offset-shadow-sm);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.visual-box-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-  border-bottom: 1.5px solid var(--outline-variant);
-  padding-bottom: var(--space-xs);
-}
-
-.visual-box-title {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.84rem;
-  color: var(--on-surface);
-}
-
-.visual-caption {
-  font-size: 0.8rem;
-  color: var(--on-surface-variant);
-  margin: 0;
-}
+.visual-box-title { color: var(--on-surface); }
 
 .formula-panel {
-  background: var(--surface-white);
   border: var(--border-medium);
   border-left: 6px solid var(--tertiary);
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
 }
 
-.katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 0.15rem 0;
-  margin: 0.25rem 0;
-}
+.katex-display { margin: 0.25rem 0; }
 
 .math-fallback {
-  font-family: var(--font-label);
-  font-weight: 700;
   font-size: 0.96rem;
   line-height: 1.7;
 }
 
-.math-frac {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  vertical-align: middle;
-  margin: 0 0.2em;
-  font-size: 0.88em;
-  line-height: 1.1;
-}
-.math-frac-num { border-bottom: 1.5px solid currentColor; padding: 0 0.25em 1px; }
-.math-frac-den { padding: 1px 0.25em 0; }
-.math-overline { text-decoration: overline; }
-.math-boxed { border: 2px solid var(--outline); background: var(--primary-container); padding: 0 4px; }
-
-/* Reusable Bauhaus Vertical Cryptarithm Grids */
 .v-pair {
   display: flex;
   flex-wrap: wrap;
@@ -1159,12 +406,40 @@ button, input, select, textarea {
   justify-content: center;
 }
 
-.vc--yellow { background: var(--primary-container); color: var(--on-primary-container); border: 1.5px solid var(--outline); }
-.vc--blue { background: var(--tertiary); color: var(--on-tertiary); }
-.vc--red { background: var(--secondary); color: var(--on-secondary); }
-.vc--green { background: var(--positive-container); color: var(--on-positive-container); border: 1.5px solid var(--positive); }
-.vc--muted { color: var(--on-surface-variant); font-size: 0.85rem; }
-.vc-rule { grid-column: 1 / -1; width: 100%; height: 2px; background: var(--outline); margin: 2px 0; }
+.vc--yellow {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border: 1.5px solid var(--outline);
+}
+
+.vc--blue {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
+.vc--red {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+
+.vc--green {
+  background: var(--positive-container);
+  color: var(--on-positive-container);
+  border: 1.5px solid var(--positive);
+}
+
+.vc--muted {
+  color: var(--on-surface-variant);
+  font-size: 0.85rem;
+}
+
+.vc-rule {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 2px;
+  background: var(--outline);
+  margin: 2px 0;
+}
 
 .v-arrow {
   font-family: var(--font-label);
@@ -1173,7 +448,6 @@ button, input, select, textarea {
   color: var(--tertiary);
 }
 
-/* Filter Chip Matrix & Branch Cards */
 .chip-matrix {
   display: flex;
   flex-wrap: wrap;
@@ -1216,40 +490,12 @@ button, input, select, textarea {
   opacity: 0.72;
 }
 
-.m-chip--no .m-chip-val {
-  text-decoration: line-through;
-}
-
-.branch-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: var(--space-sm);
-}
-
-.branch-card {
-  border: var(--border-medium);
-  padding: var(--space-sm);
-  background: var(--background);
-  display: grid;
-  gap: 4px;
-  font-size: 0.86rem;
-}
-
-.branch-card--ok {
-  border-left: 6px solid var(--positive);
-  background: var(--positive-container);
-  color: var(--on-positive-container);
-}
+.m-chip--no .m-chip-val { text-decoration: line-through; }
 
 .branch-card--no {
   border-left: 6px solid var(--secondary);
   background: var(--surface-container);
   color: var(--on-surface-variant);
-}
-
-.branch-card--hi {
-  border-left: 6px solid var(--tertiary);
-  background: var(--surface-white);
 }
 
 .radar-row {
@@ -1270,9 +516,7 @@ button, input, select, textarea {
   background: var(--surface-white);
 }
 
-.radar-slot--ban {
-  border-color: var(--secondary);
-}
+.radar-slot--ban { border-color: var(--secondary); }
 
 .radar-slot--ban small {
   color: var(--secondary);
@@ -1308,295 +552,68 @@ button, input, select, textarea {
   justify-content: center;
 }
 
-.nine-cell--hi {
-  background: var(--primary-container);
-}
+.nine-cell--hi { background: var(--primary-container); }
 
-.card-footer {
-  border-top: var(--border-medium);
-  background: var(--surface-container);
-  padding: var(--space-sm) var(--space-lg);
-  font-size: 0.78rem;
-  color: var(--on-surface-variant);
-  font-weight: 500;
-}
+.empty-state.is-visible { display: grid; }
 
-/* Empty State */
-.empty-state {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-xl);
-  display: none;
-  gap: var(--space-md);
-  justify-items: start;
-}
-
-.empty-state.is-visible {
-  display: grid;
-}
-
-/* SOP & Formula Strip */
-.sop-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.sop-card {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow-sm);
-  background: var(--surface-white);
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-xs);
-  align-content: start;
-}
-
-.sop-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.9rem;
-}
-
-.sop-title {
-  margin: var(--space-xs) 0 0 0;
-  font-weight: 700;
-  font-size: 1rem;
-}
-
-.mantra-banner {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: var(--space-lg);
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr);
-  gap: var(--space-lg);
-  align-items: center;
-}
-
-.mantra-quote {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 900;
-  font-size: clamp(1.15rem, 1rem + 0.6vw, 1.45rem);
-  line-height: 1.45;
-}
-
-.formula-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-xs);
-  font-size: 0.88rem;
-}
-
-.formula-list li {
-  background: var(--surface-white);
-  border: var(--border-medium);
-  padding: var(--space-xs) var(--space-sm);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-/* Pitfall Checklist Cards */
-.pitfall-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-lg);
-}
+.formula-list li { align-items: center; }
 
 .pitfall-card {
   border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-sm);
   border-left: 10px solid var(--secondary);
 }
 
-.pitfall-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
+.pitfall-head { flex-wrap: wrap; }
 
-.pitfall-title {
-  margin: 0;
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-size: var(--subhead-size);
-}
+.table-wrap { box-shadow: var(--offset-shadow); }
 
-.pitfall-row {
-  font-size: 0.9rem;
-  border-top: 1px solid var(--outline-variant);
-  padding-top: var(--space-xs);
-}
+.variant-table { font-size: 0.9rem; }
 
-/* Variant / Comparison Table */
-.table-wrap {
-  border: var(--border-thick);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  overflow-x: auto;
-}
-
-.variant-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.9rem;
-}
-
-.variant-table thead th {
-  background: var(--surface-container-high);
-  border-bottom: var(--border-thick);
-  padding: var(--space-sm) var(--space-md);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--label-size);
-  white-space: nowrap;
-}
-
-.variant-table tbody td {
-  border-bottom: 1px solid var(--outline-variant);
-  padding: var(--space-sm) var(--space-md);
-  vertical-align: top;
-}
-
-.variant-table tbody tr:hover {
-  background: var(--surface-container-low);
-}
-
-.variant-table tbody tr.is-active-row {
-  background: var(--warning-container);
-}
+.variant-table tbody tr.is-active-row { background: var(--warning-container); }
 
 .table-jump-btn {
-  min-height: 36px;
-  padding: 2px 10px;
-  border: var(--border-medium);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
   font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
   white-space: nowrap;
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
-.table-jump-btn:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-/* Quiz Generator */
-.quiz-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-  align-items: end;
-}
 .quiz-actions {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-md);
   padding-top: var(--space-sm);
   border-top: 1.5px solid var(--outline-variant);
 }
+
 .inline-notice {
   border: var(--border-medium);
   border-left: 8px solid var(--tertiary);
-  background: var(--surface-white);
-  padding: var(--space-sm) var(--space-md);
-  font-weight: 700;
-  font-size: 0.9rem;
 }
+
 .inline-notice.is-warn {
   border-left-color: var(--secondary);
   background: var(--warning-container);
   color: var(--warning);
 }
-.quiz-paper-head {
-  border: var(--border-thick);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.quiz-sheet {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
-}
+
+.quiz-sheet { grid-template-columns: 1fr; }
+
 .quiz-question {
   border: var(--border-thick);
   border-radius: var(--rounded);
-  box-shadow: var(--offset-shadow);
-  background: var(--surface-white);
-  padding: var(--space-lg);
-  display: grid;
-  gap: var(--space-md);
 }
+
 .quiz-q-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
   border-bottom: var(--border-medium);
   padding-bottom: var(--space-xs);
 }
-.quiz-scratch-line {
-  display: none;
-  border-bottom: 2px dashed var(--outline-variant);
-  height: 2.5rem;
-}
-.quiz-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-sm);
-}
 
-/* Footer */
+.quiz-scratch-line { display: none; }
+
 .site-footer {
-  border-top: var(--rule-heavy);
-  padding: var(--space-lg) 0 var(--space-xl) 0;
-  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-md);
-  font-size: 0.85rem;
-  color: var(--on-surface-variant);
 }
 
-/* Responsive Breakpoints */
 @media (max-width: 960px) {
   .masthead { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1649,6 +666,7 @@ button, input, select, textarea {
   <header class="masthead">
     <div>
       <div class="kicker-row">
+        <a class="btn btn--small" href="./index.html">← 返回专题目录</a>
         <span class="kicker-block">Lesson 9 · 小学奥数专题</span>
         <span class="kicker-block kicker-block--blue">横式数字谜</span>
         <span class="flag-trio" aria-hidden="true">
@@ -2141,6 +1159,7 @@ button, input, select, textarea {
 </div>
 
 <api-shim></api-shim>
+<script src="./study.js"></script>
 <script>
 // ========================
 // 1. Grounded Strategy Data & Interactive Demos
@@ -2938,14 +1957,6 @@ const appState = {
   quizStatusWarn: false
 };
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, `&amp;`)
-    .replace(/</g, `&lt;`)
-    .replace(/>/g, `&gt;`)
-    .replace(/"/g, `&quot;`);
-}
-
 function formatMathText(str) {
   return escapeHtml(str)
     .replace(/\n/g, `<br>`)
@@ -2967,59 +1978,6 @@ function formatEquationHTML(str) {
 // ============================================================
 // KaTeX Math Renderer (with safe HTML fallback) & Problem Visuals
 // ============================================================
-function mathFallbackHtml(tex) {
-  let s = String(tex || ``);
-  s = s.replace(/\\text\{([^{}]*)\}/g, `$1`);
-  s = s.replace(/\\triangle/g, `△`);
-  s = s.replace(/\\square/g, `□`);
-  s = s.replace(/\\circ/g, `○`);
-  s = s.replace(/\\nmid/g, `∤`);
-  s = s.replace(/\\mid/g, `∣`);
-  s = s.replace(/\\sim/g, `~`);
-  s = s.replace(/\\min/g, `min`);
-  s = s.replace(/\\Rightarrow/g, `⇒`);
-  s = s.replace(/\\times/g, `×`);
-  s = s.replace(/\\div/g, `÷`);
-  s = s.replace(/\\le/g, `≤`);
-  s = s.replace(/\\ge/g, `≥`);
-  s = s.replace(/\\ne/g, `≠`);
-  s = s.replace(/\\in/g, `∈`);
-  s = s.replace(/\\dots/g, `…`);
-  s = s.replace(/\\qquad/g, ` &nbsp;&nbsp; `);
-  s = s.replace(/\\quad/g, ` &nbsp; `);
-  s = s.replace(/\\[;,]/g, ` `);
-  s = s.replace(/\\\{/g, `&#123;`);
-  s = s.replace(/\\\}/g, `&#125;`);
-  for (let pass = 0; pass < 3; pass++) {
-    s = s.replace(/\\overline\{([^{}]+)\}/g, `<span class="math-overline">$1</span>`);
-    s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, `<span class="math-frac"><span class="math-frac-num">$1</span><span class="math-frac-den">$2</span></span>`);
-    s = s.replace(/\\boxed\{([^{}]+)\}/g, `<span class="math-boxed">$1</span>`);
-  }
-  s = s.replace(/_\{([^{}]+)\}/g, `<sub>$1</sub>`);
-  s = s.replace(/_([0-9a-zA-Z])/g, `<sub>$1</sub>`);
-  s = s.replace(/\^\{([^{}]+)\}/g, `<sup>$1</sup>`);
-  s = s.replace(/\^([0-9a-zA-Z])/g, `<sup>$1</sup>`);
-  s = s.replace(/\\\\/g, `<br>`);
-  s = s.replace(/\{|\}/g, ``);
-  return `<span class="math-fallback">${s}</span>`;
-}
-
-function renderMath(tex, displayMode) {
-  if (!tex) return ``;
-  if (window.katex && typeof window.katex.renderToString === `function`) {
-    try {
-      return window.katex.renderToString(tex, {
-        displayMode: Boolean(displayMode),
-        throwOnError: false,
-        strict: false
-      });
-    } catch (e) {
-      return mathFallbackHtml(tex);
-    }
-  }
-  return mathFallbackHtml(tex);
-}
-
 const PROBLEM_FORMULAS = {
   'tb-wu1': `\\overline{\\text{兵炮马卒}} + \\overline{\\text{兵炮车卒}} = \\overline{\\text{车卒马兵卒}} \\;\\Rightarrow\\; \\boxed{5240 + 5210 = 10450}`,
   'tb-ex1-1': `\\text{令 } \\overline{KLMNP} = x,\\quad 4(10x + 4) = 400000 + x \\;\\Rightarrow\\; 39x = 399984 \\;\\Rightarrow\\; x = 10256,\\; \\boxed{M = 2}`,
@@ -3920,54 +2878,14 @@ function getFilteredProblems() {
 // ========================
 // 4. Persistence Helpers
 // ========================
-async function persistState() {
-  if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
-    try {
-      await window.notebookAppApi.setAppState({
-        masteredIds: appState.masteredIds,
-        expandedIds: appState.expandedIds,
-        activeStrategy: appState.activeStrategy,
-        simScenario: appState.simScenario,
-        moduleFilter: appState.moduleFilter,
-        sourceFilter: appState.sourceFilter,
-        statusFilter: appState.statusFilter
-      });
-    } catch (e) {
-      // Safe fallback if host rejects
-    }
-  }
-}
-
-async function loadInitialState() {
-  if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
-    try {
-      const saved = await window.notebookAppApi.getAppState();
-      if (saved && typeof saved === `object`) {
-        if (Array.isArray(saved.masteredIds)) {
-          appState.masteredIds = saved.masteredIds.filter(function(id) {
-            return PROBLEMS.some(function(p) { return p.id === id; });
-          });
-        }
-        if (Array.isArray(saved.expandedIds)) {
-          appState.expandedIds = saved.expandedIds.filter(function(id) {
-            return PROBLEMS.some(function(p) { return p.id === id; });
-          });
-        }
-        if (typeof saved.activeStrategy === `string` && STRATEGIES.some(function(s) { return s.id === saved.activeStrategy; })) {
-          appState.activeStrategy = saved.activeStrategy;
-        }
-        if (typeof saved.simScenario === `string` && SIM_SCENARIOS[saved.simScenario]) {
-          appState.simScenario = saved.simScenario;
-        }
-        if (typeof saved.moduleFilter === `string`) appState.moduleFilter = saved.moduleFilter;
-        if (typeof saved.sourceFilter === `string`) appState.sourceFilter = saved.sourceFilter;
-        if (typeof saved.statusFilter === `string`) appState.statusFilter = saved.statusFilter;
-      }
-    } catch (e) {
-      // Use defaults
-    }
-  }
-}
+const storage = Study.store('horizontal_puzzles_v1', appState, {
+  masteredIds: Study.ids(PROBLEMS), expandedIds: Study.ids(PROBLEMS),
+  activeStrategy: Study.ids(STRATEGIES), simScenario: Object.keys(SIM_SCENARIOS),
+  moduleFilter: ['all', ...Object.keys(MODULE_STYLE_MAP)],
+  sourceFilter: ['all', ...PROBLEMS.map(p => p.category)],
+  statusFilter: ['all', 'mastered', 'review'], quizIds: Study.ids(PROBLEMS)
+});
+const persistState = storage.save;
 
 // ========================
 // 5. Render Functions
@@ -4174,17 +3092,9 @@ function renderProblemsList() {
 
   if (emptyEl) emptyEl.classList.remove(`is-visible`);
 
-  listEl.innerHTML = filtered.map(function(p) {
-    const isMastered = appState.masteredIds.indexOf(p.id) !== -1;
-    const isExpanded = appState.expandedIds.indexOf(p.id) !== -1;
-    const isHighlighted = appState.highlightedId === p.id;
+  Study.cards(listEl, filtered, function(p) {
     const styleInfo = MODULE_STYLE_MAP[p.module] || { accent: `blue`, tagClass: `tag--blue` };
 
-    const cardClasses = [
-      `problem-card`,
-      isMastered ? `is-mastered` : ``,
-      isHighlighted ? `is-highlighted` : ``
-    ].filter(Boolean).join(` `);
 
     const stepsHtml = p.steps.map(function(st, i) {
       return `<div class="step-item"><strong>步骤 ${i + 1}：</strong>${formatMathText(st)}</div>`;
@@ -4218,7 +3128,7 @@ function renderProblemsList() {
     ` : ``;
 
     return `
-      <article class="${cardClasses}" id="card-${p.id}">
+      <article class="problem-card" id="card-${p.id}">
         <div>
           <div class="card-accent-bar card-accent-bar--${styleInfo.accent}" aria-hidden="true"></div>
           <div class="card-body">
@@ -4231,12 +3141,10 @@ function renderProblemsList() {
               </div>
               <button
                 type="button"
-                class="mastery-btn ${isMastered ? `is-done` : ``}"
-                aria-pressed="${isMastered ? `true` : `false`}"
-                onclick="toggleMastery('${p.id}')"
-                aria-label="标记 ${escapeHtml(p.code)} 为${isMastered ? `待复习` : `已掌握`}"
+                class="mastery-btn"
+                data-done="✓ 已掌握" data-todo="○ 待复习" onclick="toggleMastery('${p.id}')"
               >
-                <span>${isMastered ? `✓ 已掌握` : `○ 待复习`}</span>
+                <span></span>
               </button>
             </div>
 
@@ -4253,16 +3161,15 @@ function renderProblemsList() {
             <div>
               <button
                 type="button"
-                class="accordion-trigger"
-                aria-expanded="${isExpanded ? `true` : `false`}"
+                class="accordion-trigger" data-open="收起破题解析、图解与原文摘录" data-closed="展开破题解析、图解与公式"
                 aria-controls="body-${p.id}"
                 onclick="toggleProblem('${p.id}')"
               >
-                <span>${isExpanded ? `收起破题解析、图解与原文摘录` : `展开破题解析、图解与公式`}</span>
-                <span aria-hidden="true">${isExpanded ? `▲` : `▼`}</span>
+                <span></span>
+                <span aria-hidden="true"></span>
               </button>
 
-              <div class="accordion-panel ${isExpanded ? `is-open` : ``}" id="body-${p.id}">
+              <div class="accordion-panel" hidden id="body-${p.id}">
                 <div>
                   <span class="compare-row-label">破题突破口</span>
                   <div class="breakthrough-callout" style="margin-top:4px;">${formatMathText(p.breakthrough)}</div>
@@ -4295,7 +3202,7 @@ function renderProblemsList() {
         </footer>
       </article>
     `;
-  }).join(``);
+  }, { open: appState.expandedIds, marked: appState.masteredIds, highlight: appState.highlightedId });
 }
 
 // ========================
@@ -4344,7 +3251,7 @@ function jumpToProblem(problemId) {
 
   const cardEl = document.getElementById(`card-${problemId}`);
   if (cardEl && typeof cardEl.scrollIntoView === `function`) {
-    cardEl.scrollIntoView({ behavior: `smooth`, block: `center` });
+    Study.scrollTo('card-' + problemId);
   }
 }
 
@@ -4412,44 +3319,27 @@ function resetAllFilters() {
 }
 
 function toggleProblem(problemId) {
-  const idx = appState.expandedIds.indexOf(problemId);
-  if (idx === -1) {
-    appState.expandedIds.push(problemId);
-  } else {
-    appState.expandedIds.splice(idx, 1);
-  }
+  Study.toggle(appState.expandedIds, problemId);
   renderProblemsList();
   persistState();
 }
 
 function expandAllVisible() {
-  const visible = getFilteredProblems();
-  visible.forEach(function(p) {
-    if (appState.expandedIds.indexOf(p.id) === -1) {
-      appState.expandedIds.push(p.id);
-    }
-  });
+  appState.expandedIds = Study.expand(appState.expandedIds, getFilteredProblems(), true);
   renderProblemsList();
   persistState();
 }
 
 function collapseAllVisible() {
-  const visibleIds = getFilteredProblems().map(function(p) { return p.id; });
-  appState.expandedIds = appState.expandedIds.filter(function(id) {
-    return visibleIds.indexOf(id) === -1;
-  });
+  appState.expandedIds = Study.expand(appState.expandedIds, getFilteredProblems(), false);
   renderProblemsList();
   persistState();
 }
 
 function toggleMastery(problemId) {
-  const idx = appState.masteredIds.indexOf(problemId);
-  if (idx === -1) {
-    appState.masteredIds.push(problemId);
-  } else {
-    appState.masteredIds.splice(idx, 1);
-  }
+  Study.toggle(appState.masteredIds, problemId);
   renderProblemsList();
+  renderQuizOutput();
   persistState();
 }
 
@@ -4464,29 +3354,9 @@ function exportProgress() {
     const status = appState.masteredIds.indexOf(p.id) !== -1 ? `[已掌握]` : `[待复习]`;
     lines.push(`${status} ${p.code}（${p.module}）| 算式：${p.equation} | 答案：${p.answer} | 出处：${p.sourceFile} ${p.sourceSection}`);
   });
-  const content = lines.join(`\n`);
-
-  const toastEl = document.getElementById(`kpi-toast`);
-  if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
-    window.notebookAppApi.triggerFileDownload({
-      content: content,
-      contentType: `text/plain`,
-      encoding: `UTF-8`,
-      filename: `Lesson9-横式数字谜-复习清单.txt`
-    });
-    if (toastEl) toastEl.textContent = `已触发复习清单文件下载`;
-  } else {
-    const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement(`a`);
-    a.href = url;
-    a.download = `Lesson9-横式数字谜-复习清单.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    if (toastEl) toastEl.textContent = `已导出本地复习清单`;
-  }
+  return Study.download(lines.join('\n'), 'Lesson9-横式数字谜-复习清单.txt', message => {
+    document.getElementById('kpi-toast').textContent = message;
+  });
 }
 
 function handleResetProgress(btn) {
@@ -4502,8 +3372,9 @@ function handleResetProgress(btn) {
   btn.textContent = `重置进度`;
   appState.masteredIds = [];
   renderProblemsList();
+  renderQuizOutput();
   persistState();
-  if (toastEl) toastEl.textContent = `已清空全部“已掌握”标记`;
+  if (toastEl) toastEl.textContent = '已清空全部“已掌握”标记';
 }
 
 // ========================
@@ -4603,30 +3474,16 @@ function renderMissing8Explorer() {
 // 6.5 Offline Auto-Quiz Generator
 // ========================
 function updateQuizConfig() {
-  const modEl = document.getElementById(`quiz-module`);
-  const srcEl = document.getElementById(`quiz-source`);
-  const cmpEl = document.getElementById(`quiz-completeness`);
-  const cntEl = document.getElementById(`quiz-count`);
-  if (modEl) appState.quizConfig.module = modEl.value;
-  if (srcEl) appState.quizConfig.source = srcEl.value;
-  if (cmpEl) appState.quizConfig.completeness = cmpEl.value;
-  if (cntEl) appState.quizConfig.count = cntEl.value === `all` ? `all` : (parseInt(cntEl.value, 10) || 5);
+  Study.quizControls(appState.quizConfig, true);
   persistState();
 }
 
 function syncQuizControlsUI() {
-  const modEl = document.getElementById(`quiz-module`);
-  const srcEl = document.getElementById(`quiz-source`);
-  const cmpEl = document.getElementById(`quiz-completeness`);
-  const cntEl = document.getElementById(`quiz-count`);
-  if (modEl) modEl.value = appState.quizConfig.module || `all`;
-  if (srcEl) srcEl.value = appState.quizConfig.source || `all`;
-  if (cmpEl) cmpEl.value = appState.quizConfig.completeness || `complete`;
-  if (cntEl) cntEl.value = String(appState.quizConfig.count || 5);
+  Study.quizControls(appState.quizConfig);
 }
 
 function generateQuiz() {
-  updateQuizConfig();
+  Study.quizControls(appState.quizConfig, true);
   const cfg = appState.quizConfig;
   const pool = PROBLEMS.filter(function(p) {
     if (cfg.module !== `all` && p.module !== cfg.module) return false;
@@ -4636,57 +3493,19 @@ function generateQuiz() {
     return true;
   });
 
-  if (pool.length === 0) {
-    appState.quizIds = [];
-    appState.quizStatusMsg = `当前筛选条件下暂无匹配原题，请放宽策略模块或来源条件后重试。`;
-    appState.quizStatusWarn = true;
-    renderQuizOutput();
-    persistState();
-    return;
-  }
-
-  const shuffled = pool.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = shuffled[i];
-    shuffled[i] = shuffled[j];
-    shuffled[j] = tmp;
-  }
-
-  const isAll = cfg.count === `all`;
-  const reqCount = isAll ? shuffled.length : (parseInt(cfg.count, 10) || 5);
-  const selected = shuffled.slice(0, Math.min(reqCount, shuffled.length));
-  appState.quizIds = selected.map(function(p) { return p.id; });
-  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizIds.slice() : [];
-
-  if (isAll) {
-    appState.quizStatusMsg = `已抽取当前筛选条件下的全部 ${selected.length} 道原题组成试卷。`;
-    appState.quizStatusWarn = false;
-  } else if (pool.length < reqCount) {
-    appState.quizStatusMsg = `当前符合条件的原题共 ${pool.length} 道（少于期望的 ${reqCount} 道），已为您抽取全部 ${selected.length} 道。`;
-    appState.quizStatusWarn = true;
-  } else {
-    appState.quizStatusMsg = `已从 ${pool.length} 道符合条件的原题中随机抽取 ${selected.length} 道组成试卷。`;
-    appState.quizStatusWarn = false;
-  }
-
+  Study.generate(appState, pool, `当前筛选条件下暂无匹配原题，请放宽策略模块或来源条件后重试。`);
   renderQuizOutput();
   persistState();
 }
 
 function toggleAllQuizAnswers() {
-  appState.quizShowAllAnswers = !appState.quizShowAllAnswers;
-  appState.quizOpenAnswerIds = appState.quizShowAllAnswers ? appState.quizIds.slice() : [];
+  Study.toggleAnswers(appState);
   renderQuizOutput();
   persistState();
 }
 
 function toggleSingleQuizAnswer(id) {
-  const idx = appState.quizOpenAnswerIds.indexOf(id);
-  if (idx === -1) appState.quizOpenAnswerIds.push(id);
-  else appState.quizOpenAnswerIds.splice(idx, 1);
-  appState.quizShowAllAnswers = appState.quizIds.length > 0 &&
-    appState.quizIds.every(function(qid) { return appState.quizOpenAnswerIds.indexOf(qid) !== -1; });
+  Study.toggleAnswers(appState, id);
   renderQuizOutput();
   persistState();
 }
@@ -4713,7 +3532,7 @@ function renderQuizOutput() {
     .map(function(id) { return PROBLEMS.find(function(p) { return p.id === id; }); })
     .filter(Boolean);
 
-  const cfg = appState.quizConfig;
+  const cfg = appState.paperConfig;
   const modLabel = cfg.module === `all` ? `全部策略` : cfg.module;
   const srcLabel = cfg.source === `all` ? `全部来源` : (cfg.source === `textbook` ? `仅教材` : `仅练习册`);
   if (metaEl) metaEl.textContent = `出题范围：${modLabel} · ${srcLabel} · 共 ${items.length} 道`;
@@ -4726,9 +3545,7 @@ function renderQuizOutput() {
     return;
   }
 
-  out.innerHTML = items.map(function(p, idx) {
-    const isOpen = appState.quizShowAllAnswers || appState.quizOpenAnswerIds.indexOf(p.id) !== -1;
-    const isMastered = appState.masteredIds.indexOf(p.id) !== -1;
+  Study.cards(out, items, function(p) {
     const modStyle = MODULE_STYLE_MAP[p.module] || { accent: `blue`, tagClass: `tag--blue` };
     const visualObj = buildProblemVisual(p.id);
     const formulaTex = PROBLEM_FORMULAS[p.id] || ``;
@@ -4740,7 +3557,7 @@ function renderQuizOutput() {
       <article class="quiz-question">
         <div class="quiz-q-head">
           <div class="tag-group">
-            <span class="tag tag--black">第 ${idx + 1} 题</span>
+            <span class="tag tag--black"></span>
             <span class="tag ${modStyle.tagClass}">${escapeHtml(p.module)}</span>
             <span class="tag">${escapeHtml(p.code)}</span>
           </div>
@@ -4751,10 +3568,10 @@ function renderQuizOutput() {
         ${buildPromptDiagram(p.id)}
         <div class="quiz-scratch-line" aria-hidden="true"></div>
         <div class="quiz-item-actions no-print">
-          <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${p.id}')">${isOpen ? `隐藏本题解析` : `查看本题答案与解析`}</button>
-          <button type="button" class="mastery-btn ${isMastered ? `is-done` : ``}" onclick="toggleMastery('${p.id}');renderQuizOutput();">${isMastered ? `✓ 已掌握` : `○ 标记已掌握`}</button>
+          <button type="button" class="btn btn--small" onclick="toggleSingleQuizAnswer('${p.id}')" data-closed="查看本题答案与解析" data-open="隐藏本题解析"></button>
+          <button type="button" class="mastery-btn" data-done="✓ 已掌握" data-todo="○ 标记已掌握" onclick="toggleMastery('${p.id}')"></button>
         </div>
-        <div class="accordion-panel" ${isOpen ? `` : `hidden`}>
+        <div class="accordion-panel" hidden>
           ${formulaTex ? `<div class="formula-panel">${renderMath(formulaTex, true)}</div>` : ``}
           ${visualObj ? `<div class="visual-box"><div class="visual-box-head"><span class="visual-box-title">${escapeHtml(visualObj.title)}</span><span class="tag tag--blue">${escapeHtml(visualObj.tag)}</span></div>${visualObj.html}</div>` : ``}
           <div class="breakthrough-box"><strong>破题突破口：</strong>${formatMathText(p.breakthrough)}</div>
@@ -4763,7 +3580,7 @@ function renderQuizOutput() {
         </div>
       </article>
     `;
-  }).join(``);
+  }, { open: appState.quizOpenAnswerIds, marked: appState.masteredIds, numbering: 'quiz' });
 }
 
 function printQuiz() {
@@ -4778,7 +3595,7 @@ function exportQuizTxt() {
 
   const lines = [
     `《Lesson 9 横式数字谜》专项练习卷`,
-    `筛选条件：${appState.quizConfig.module} | ${appState.quizConfig.source} | 共 ${items.length} 题`,
+    `筛选条件：${appState.paperConfig.module} | ${appState.paperConfig.source} | 共 ${items.length} 题`,
     `============================================================`,
     ``
   ];
@@ -4799,31 +3616,19 @@ function exportQuizTxt() {
     lines.push(``);
   });
 
-  const content = lines.join(`\n`);
-  try {
-    if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
-      window.notebookAppApi.triggerFileDownload({ content: content, contentType: `text/plain`, encoding: `UTF-8`, filename: `Lesson9-横式数字谜练习卷.txt` });
-      return;
-    }
-  } catch (e) {}
-  try {
-    const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement(`a`);
-    a.href = url;
-    a.download = `Lesson9-横式数字谜练习卷.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  } catch (e) {}
+  return Study.download(lines.join('\n'), 'Lesson9-横式数字谜练习卷.txt');
 }
 
 // ========================
 // 7. Boot Initialization
 // ========================
 async function initApp() {
-  await loadInitialState();
+  await storage.load();
+  const tab = new URLSearchParams(location.search).get('tab');
+  if (Study.ids(STRATEGIES).includes(tab)) {
+    appState.activeStrategy = tab;
+      appState.simScenario = tab;
+  }
 
   renderStrategySection();
   renderSimulator();
@@ -4856,12 +3661,11 @@ async function initApp() {
     if (searchEl && typeof searchEl.scrollIntoView === `function`) searchEl.scrollIntoView({ behavior: `smooth`, block: `center` });
   }
 
-  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
-    window.notebookAppApi.notifyAppReady();
-  }
+  if (Study.ids(STRATEGIES).includes(tab) && !urlItem && !urlQ) Study.scrollTo('sec-strategy-title');
+  Study.ready();
 }
 
-initApp();
+document.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>
