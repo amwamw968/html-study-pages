@@ -656,8 +656,8 @@
       if(a===0) original=value;
       if(value>score){angle=a;score=value;}
     }
-    if(score<original*1.065)angle=0;
-    const up=Math.min(1.65,2000/Math.max(canvas.width,canvas.height),Math.sqrt(2450000/(canvas.width*canvas.height)));
+    if(score<original*1.065 || mode==='math')angle=0;
+    const up=Math.min(mode==='math' ? 4 : 1.65,2000/Math.max(canvas.width,canvas.height),Math.sqrt(2450000/(canvas.width*canvas.height)));
     const a=angle*Math.PI/180, sin=Math.abs(Math.sin(a)),cos=Math.abs(Math.cos(a));
     const pad=14, nw=Math.ceil(up*(canvas.width*cos+canvas.height*sin))+pad*2;
     const nh=Math.ceil(up*(canvas.height*cos+canvas.width*sin))+pad*2;
@@ -684,13 +684,15 @@
       const l=Math.floor(gx),t=Math.floor(gy),r=Math.min(l+1,cols-1),b=Math.min(t+1,rows-1),u=gx-l,v=gy-t;
       const bg=(grid[t*cols+l]*(1-u)+grid[t*cols+r]*u)*(1-v)+(grid[b*cols+l]*(1-u)+grid[b*cols+r]*u)*v;
       const drop=bg-gray[i];
-      const z=255-clamp((drop-5)*3.8,0,255);
+      // For a tightly cropped arithmetic line, prefer dark printed strokes to
+      // faint writing and paper bleed. Never apply this to the saved image.
+      const z=mode==='math' ? (gray[i]<clamp(bg*.47,70,124)?0:255) : 255-clamp((drop-5)*3.8,0,255);
       data[i*4]=data[i*4+1]=data[i*4+2]=z;
       if(z<168)projection[y]++;
     }
     ctx.putImageData(image,0,0);
     const lines=bands(projection,Math.max(3,nw*.008),3).filter(g=>g.end-g.start>=3);
-    const psm=mode==='line' ? '7' : mode==='question' ? '6' :
+    const psm=mode==='line'||mode==='math' ? '7' : mode==='question' ? '6' :
       lines.length===1 && nw>nh*1.5 ? '7' : mode==='auto' && (nh>nw*1.1 || findGutter(canvas)) ? '3' : '6';
     const toOriginal=(x,y)=>{
       const dx=(x-nw/2)/up,dy=(y-nh/2)/up;
@@ -843,7 +845,7 @@
     return finishPaper(paper,precise,warnings);
   }
 
-  async function withOCR(onProgress, task) {
+  async function withOCR(onProgress, task, language='chi_sim+eng') {
     onProgress('正在准备高精度中英文识别（首次约 33 MB，本机处理）…');
     const [main, worker, core, zh, en] = await getOCRAssets();
     const mainURL = scriptURL(main), workerURL = scriptURL(worker), coreURL = scriptURL(core);
@@ -854,7 +856,7 @@
       await import(mainURL);
       onProgress('正在初始化本地识别…');
       // Worker initialization can hang if the browser blocks WASM or workers.
-      const ready = window.Tesseract.createWorker('chi_sim+eng', 1, {
+      const ready = window.Tesseract.createWorker(language, 1, {
         workerPath: bootstrap, workerBlobURL: false,
         langPath: dataBase, gzip: false,
         // Tesseract treats paths without a .js suffix as directories.
@@ -882,20 +884,82 @@
     }
   }
 
-  async function recognize(canvas, onProgress = noop, {mode='auto'}={}) {
+  async function recognize(canvas, onProgress = noop, {mode='auto',detail=false}={}) {
     return withOCR(onProgress, async (engine,run)=>{
       onProgress('正在校正倾斜、增强印刷文字对比…');
       const prepared=prepareOCR(canvas,mode);
       try {
-        await run(engine.setParameters({tessedit_pageseg_mode:prepared.psm,user_defined_dpi:'300'}));
+        const parameters={tessedit_pageseg_mode:prepared.psm,user_defined_dpi:'300'};
+        if(mode==='math')Object.assign(parameters,{
+          tessedit_char_whitelist:'0123456789+−-×÷=<>≤≥.·…⋯*/^()[]{}:%',
+          load_system_dawg:'0',load_freq_dawg:'0'
+        });
+        await run(engine.setParameters(parameters));
+        const result = data => {
+          const text=normalizeOCR(data.text??'');
+          return detail ? {text,confidence:Number.isFinite(data.confidence) ? data.confidence : null} : text;
+        };
+        if (mode==='math') {
+          const separated = await readDottedFormula(prepared.canvas,engine,run);
+          if (separated) return result(separated);
+        }
         const main=await run(engine.recognize(prepared.canvas));
-        if(main.data.confidence>=74 && main.data.text.trim())return normalizeOCR(main.data.text);
+        if(main.data.confidence>=74 && main.data.text.trim())return result(main.data);
         onProgress('正在用原图复核低置信度内容…');
         const alternate=await run(engine.recognize(canvas));
         const value=alternate.data.confidence>main.data.confidence+3 || !main.data.text.trim() ? alternate : main;
-        return normalizeOCR(value.data.text);
+        return result(value.data);
       } finally { prepared.canvas.width=prepared.canvas.height=0; }
-    });
+    }, mode==='math'?'eng':undefined);
+  }
+
+  // A printed ellipsis is a short run of three similarly-sized dots on one
+  // baseline with no large glyph between them. Keep a literal dot group rather
+  // than asking a language model to guess symbols from neighboring numbers.
+  async function readDottedFormula(canvas,engine,run) {
+    const {width:w,height:h}=canvas;
+    if(w<h*4 || w*h>1100000) return null;
+    const pixels=canvas.getContext('2d').getImageData(0,0,w,h).data;
+    const seen=new Uint8Array(w*h), queue=new Int32Array(w*h), pieces=[];
+    for(let n=0;n<seen.length;n++){
+      if(seen[n]||pixels[n*4]>80)continue;
+      let start=0,end=1,l=w,r=-1,t=h,b=-1;
+      queue[0]=n;seen[n]=1;
+      while(start<end){
+        const i=queue[start++], x=i%w,y=Math.floor(i/w);
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+        for(const j of [x?i-1:-1,x+1<w?i+1:-1,y?i-w:-1,y+1<h?i+w:-1]){
+          if(j>=0&&!seen[j]&&pixels[j*4]<=80){seen[j]=1;queue[end++]=j;}
+        }
+      }
+      if(end>=6)pieces.push({l,r,t,b,w:r-l+1,h:b-t+1,x:(l+r)/2,y:(t+b)/2});
+    }
+    const dots=pieces.filter(p=>p.w>=2&&p.h>=2&&p.w<=h*.16&&p.h<=h*.16&&p.w<=p.h*2&&p.h<=p.w*2).sort((a,b)=>a.x-b.x);
+    const cuts=[];
+    for(let i=0;i+2<dots.length;i++){
+      const [a,b,c]=dots.slice(i,i+3), dx=b.x-a.x, next=c.x-b.x, size=Math.max(a.w,b.w,c.w,a.h,b.h,c.h);
+      if(dx<size*1.45||next<size*1.45||dx>size*5||next>size*5||Math.abs(dx-next)>Math.min(dx,next)*.25)continue;
+      if(Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>size*.47||Math.min(a.w,b.w,c.w)<size*.38)continue;
+      if(pieces.some(p=>p.l<c.r&&p.r>a.l&&p.t<a.b+size&&p.b>a.t-size&&(p.h>size*1.6||p.w>size*1.6)))continue;
+      cuts.push({from:Math.max(0,a.l-2),to:Math.min(w,c.r+3)});
+      i+=2;
+    }
+    if(!cuts.length||cuts.length>5)return null;
+    let x=0, text='', confidence=0;
+    for(const cut of [...cuts,{from:w,to:w}]){
+      if(cut.from-x<h*.35)return null;
+      const part=surface(cut.from-x+26,h), ctx=part.getContext('2d');
+      ctx.drawImage(canvas,x,0,cut.from-x,h,13,0,cut.from-x,h);
+      try {
+        const {data}=await run(engine.recognize(part));
+        const value=normalizeOCR(data.text??'').replace(/\s/g,'');
+        if(!/[0-9]/.test(value))return null;
+        confidence+=Number(data.confidence)||0;
+        text+=value+(cut.to<w?'…':'');
+      } finally { part.width=part.height=0; }
+      x=cut.to;
+    }
+    return {text,confidence:confidence/(cuts.length+1)};
   }
 
   window.MistakeImage = Object.freeze({loadFiles, crop, cleanMarks, erase, suggestRegions, recognize, rotate, detectOrientation, findGutter, suggestQuestionRegions, segmentPaper});

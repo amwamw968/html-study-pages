@@ -227,6 +227,9 @@
     dirty = false;
     $('draft').hidden = true;
     $('preview').replaceChildren();
+    setOCRSelect(false);
+    $('ocrReset').hidden = true;
+    clearOCRReview();
     $('mathSample').replaceChildren();
     $('mathSample').hidden = true;
     $('mathPreview').setAttribute('aria-expanded','false');
@@ -539,11 +542,12 @@
     $('save').disabled = rect?.verdict === 'correct';
     $('tip').hidden = true;
     for (const id of Object.keys(autoClean)) $(id).checked = automatic;
-    for (const id of ['red','blue','pencil','revert','compare','erase','ocr','ocrMode']) $(id).disabled = !base;
+    for (const id of ['red','blue','pencil','revert','compare','erase','ocr','ocrMode','ocrBox']) $(id).disabled = !base;
     setEraser(false);
     paint();
   }
   function paint() {
+    clearOCRReview();
     $('undo').disabled = !draft.strokes.length;
     if (!draft.base) return $('preview').replaceChildren();
     if (draft.working) draft.working.width = draft.working.height = 0;
@@ -558,6 +562,28 @@
     $('compare').textContent = on ? '返回清理结果' : '对照原图';
     $('compare').setAttribute('aria-pressed',on);
     $('compareTip').hidden = !on;
+    drawOCRBox(draft.ocrRect);
+  }
+  function clearOCRReview() {
+    $('ocrReview').hidden = true;
+    $('ocrCandidate').value = '';
+    $('ocrReviewNote').textContent = '';
+  }
+  function setOCRSelect(on) {
+    if (on) setEraser(false);
+    $('preview').classList.toggle('ocr-selecting',on);
+    $('ocrBox').setAttribute('aria-pressed',on);
+    $('ocrBoxTip').hidden = !on;
+  }
+  function drawOCRBox(rect) {
+    const preview=$('preview'), canvas=preview.querySelector('canvas');
+    preview.querySelector('.ocr-outline')?.remove();
+    if (!canvas||!rect) return;
+    const box=element('div',null,'ocr-outline');
+    box.setAttribute('aria-hidden','true');
+    Object.assign(box.style,{ left:100*rect.x/canvas.width+'%', top:100*rect.y/canvas.height+'%',
+      width:100*rect.w/canvas.width+'%', height:100*rect.h/canvas.height+'%' });
+    preview.append(box);
   }
   function setEraser(on) {
     $('preview').classList.toggle('erasing', on);
@@ -633,15 +659,36 @@
     stroke.points.push(point);
     tools.erase(draft.working, [{size:stroke.size, points:stroke.points.slice(-2)}]);
   };
-  drawOn('preview', () => $('preview').classList.contains('erasing') && draft?.working, p => {
+  let ocrStart;
+  const ocrRange = p => ({x:Math.min(ocrStart.x,p.x),y:Math.min(ocrStart.y,p.y),
+    w:Math.abs(ocrStart.x-p.x),h:Math.abs(ocrStart.y-p.y)});
+  drawOn('preview', () => $('preview').classList.contains('ocr-selecting') ?
+    $('preview').querySelector('canvas') : $('preview').classList.contains('erasing') && draft?.working, p => {
+    if ($('preview').classList.contains('ocr-selecting')) { ocrStart = p; return; }
+    clearOCRReview();
     stroke = {points:[], size: +$('brush').value * draft.working.width / draft.working.getBoundingClientRect().width};
     addInk(p);
-  }, addInk, p => {
+  }, p => ocrStart ? drawOCRBox(ocrRange(p)) : addInk(p), p => {
+    if (ocrStart) {
+      const rect=ocrRange(p);
+      ocrStart=null;
+      if (rect.w>=8 && rect.h>=8) {
+        draft.ocrRect=rect;
+        $('ocrReset').hidden=false;
+        clearOCRReview();
+        setOCRSelect(false);
+      }
+      drawOCRBox(draft.ocrRect);
+      return;
+    }
     addInk(p);
     draft.strokes.push(stroke);
     dirty = true;
     $('undo').disabled = false;
-  }, paint);
+  }, () => {
+    if (ocrStart) { ocrStart=null; drawOCRBox(draft?.ocrRect); }
+    else if(draft) paint();
+  });
 
   const toBlob = canvas => new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('题图生成失败，请缩小选区。')), 'image/jpeg', .95);
@@ -998,7 +1045,7 @@
   $('reviewJump').onclick = () => $('candidates').scrollIntoView();
   $('verdict').onchange = () => setVerdict(draft?.rect,$('verdict').value);
   $('editor').oninput = e => {
-    if (draft && !['brush','ocrMode','verdict'].includes(e.target.id)) dirty = true;
+    if (draft && !['brush','ocrMode','verdict','ocrCandidate'].includes(e.target.id)) dirty = true;
     if (['text','answer'].includes(e.target.id)) updateMathPreview();
   };
   $('mathPreview').onclick = async () => {
@@ -1033,7 +1080,7 @@
   $('compare').onclick = () => setCompare($('compare').getAttribute('aria-pressed') !== 'true');
   $('erase').onclick = () => {
     const on = $('erase').getAttribute('aria-pressed') !== 'true';
-    if (on) setCompare(false);
+    if (on) { setOCRSelect(false); setCompare(false); }
     setEraser(on);
   };
   $('undo').onclick = () => { draft.strokes.pop(); paint(); };
@@ -1045,18 +1092,59 @@
     setEraser(false);
     paint();
   };
-  $('ocr').onclick = () => {
-    if ($('text').value && !confirm('用识别结果替换已有题目文字？')) return;
-    run(async () => {
-      const text = await tools.recognize(draft.working, progress, {mode:$('ocrMode').value});
-      if (!text.trim()) throw Error('未识别出文字，请手动录入或直接保留题图。');
-      if (text.length > 20000) throw Error('识别文字过长，请缩小选区后重试。');
-      $('text').value = text;
-      dirty = true;
-      updateMathPreview();
-      return '已识别，请逐字核对，特别是数学公式';
-    });
+  $('ocrBox').onclick = () => {
+    if (!draft?.working) return;
+    setOCRSelect($('ocrBox').getAttribute('aria-pressed')!=='true');
+    if ($('ocrBox').getAttribute('aria-pressed')==='true') $('preview').scrollIntoView({block:'nearest'});
   };
+  $('ocrReset').onclick = () => {
+    if (!draft) return;
+    delete draft.ocrRect;
+    $('ocrReset').hidden=true;
+    setOCRSelect(false);
+    drawOCRBox(null);
+    clearOCRReview();
+  };
+  $('ocrDiscard').onclick = clearOCRReview;
+  $('ocrAccept').onclick = () => {
+    const value=$('ocrCandidate').value.trim();
+    if (!draft || !value) return;
+    const target=$('text');
+    if ($('ocrReview').dataset.mode==='math' && target.value.trim()) {
+      const start=target.selectionStart,end=target.selectionEnd;
+      const text=end>start ? target.value.slice(0,start)+value+target.value.slice(end) : target.value.trimEnd()+'\n'+value;
+      if (text.length>20000) return warn('题目文字超过长度限制，请缩小识别范围。');
+      target.value=text;
+    } else {
+      if (target.value && !confirm('用核对过的草稿替换现有题目文字？')) return;
+      target.value=value;
+    }
+    dirty=true;
+    clearOCRReview();
+    updateMathPreview();
+    notify('已填入题目文字，请检查并保存。');
+  };
+  $('ocr').onclick = () => run(async () => {
+    const mode=$('ocrMode').value;
+    if (!draft?.working) return;
+    if (mode==='math' && !draft.ocrRect && draft.working.width < draft.working.height*4) {
+      setOCRSelect(true);
+      $('preview').scrollIntoView({block:'nearest'});
+      return '请先在题图上框选一行算式，再点识别。';
+    }
+    const crop=draft.ocrRect && tools.crop(draft.working,draft.ocrRect);
+    try {
+      const {text,confidence}=await tools.recognize(crop||draft.working,progress,{mode,detail:true});
+      if (!text.trim()) throw Error('未识别出文字，请缩小识别范围或保留题图。');
+      if (text.length>20000) throw Error('识别文字过长，请缩小范围后重试。');
+      $('ocrCandidate').value=text;
+      $('ocrReview').dataset.mode=mode;
+      $('ocrReviewNote').textContent=(confidence!=null&&confidence<74 ? '本次识别不确定。':'') +
+        (mode==='math'?'请对照原图检查数字、加号、省略号和等号；采用时替换选中的文字，未选择则附在现有题干末尾。':'请对照题图校对；不确定可丢弃草稿，仍保留原有题干。');
+      $('ocrReview').hidden=false;
+      return '识别结果已作为草稿，题库文字没有更改。';
+    } finally { if(crop) release(crop); }
+  });
   $('save').onclick = () => run(save);
   $('cancelEdit').onclick = () => show('bank');
   $('clear').onclick = () => {

@@ -124,10 +124,26 @@ def run(browser, args):
     assert pixel(p,690-left,165-top) == [255]*3
     assert not external
     if args.engines:
+        p.locator('#text').fill('原有已核对题干')
         p.locator('#ocr').click()
         idle(p)
-        assert '1234' in p.locator('#text').input_value(), p.locator('#status').text_content()
-        print('OK: recognized synthetic text', p.locator('#text').input_value()[:80], flush=True)
+        assert '1234' in p.locator('#ocrCandidate').input_value(), p.locator('#status').text_content()
+        assert p.locator('#text').input_value() == '原有已核对题干'
+        p.locator('#ocrDiscard').click()
+        assert p.locator('#ocrReview').is_hidden() and p.locator('#text').input_value() == '原有已核对题干'
+        p.locator('#text').fill('')
+        p.locator('#ocr').click()
+        idle(p)
+        p.locator('#ocrAccept').click()
+        assert '1234' in p.locator('#text').input_value() and p.locator('#ocrReview').is_hidden()
+        print('OK: OCR is a separate draft before explicit acceptance', flush=True)
+    p.locator('#ocrBox').click()
+    full_size=p.locator('#preview canvas').evaluate('c=>[c.width,c.height]')
+    drag(p,'#preview canvas',(.1,.12),(.8,.4))
+    assert p.locator('#preview .ocr-outline').is_visible()
+    assert p.locator('#preview canvas').evaluate('c=>[c.width,c.height]') == full_size
+    p.locator('#ocrReset').click()
+    assert p.locator('#preview .ocr-outline').count() == 0
     p.locator('#text').fill('Alpha <img src=x onerror=alert(1)>')
     p.locator('#answer').fill('KEY ONE')
     p.locator('#questionNumber').fill('7')

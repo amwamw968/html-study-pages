@@ -153,10 +153,21 @@
                 <label for="text">题目文字（选填）</label>
                 <div class="line">
                   <label for="ocrMode" class="sr-only">识别版式</label>
-                  <select id="ocrMode"><option value="question">单题（默认）</option><option value="line">单行文字</option><option value="auto">多栏或整页</option></select>
+                  <select id="ocrMode"><option value="question">单题（默认）</option><option value="line">单行文字</option><option value="math">单行算式</option><option value="auto">多栏或整页</option></select>
                   <button id="ocr">识别题目文字</button>
                 </div>
               </div>
+              <div class="line">
+                <button id="ocrBox" aria-pressed="false">框选要识别的一行</button>
+                <button id="ocrReset" hidden>清除识别框</button>
+              </div>
+              <p id="ocrBoxTip" hidden>在题图上拖出算式或文字范围，尽量不框入手写。识别框不改变保存的题图。</p>
+              <section id="ocrReview" class="formula-preview" hidden aria-labelledby="ocrReviewTitle">
+                <strong id="ocrReviewTitle">识别草稿（尚未入库）</strong>
+                <p id="ocrReviewNote" role="status"></p>
+                <label>和题图核对后，可在这里改<textarea id="ocrCandidate" rows="3" maxlength="20000"></textarea></label>
+                <div class="line"><button id="ocrAccept">确认采用</button><button id="ocrDiscard">丢弃草稿</button></div>
+              </section>
               <textarea id="text" rows="3" maxlength="20000" placeholder="含数学公式、分数、图形时以题图为准。识别结果请校对。"></textarea>
               <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000"></textarea></label>
               <p class="formula-note">公式可输入 <code>$x^2$</code> 或 <code>$$\frac{1}{2}$$</code>。OCR 不是可靠的公式转写，图形和复杂公式建议保留题图。</p>

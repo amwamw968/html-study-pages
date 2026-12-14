@@ -100,6 +100,8 @@ details .line { align-items: end; margin-top: 10px; }
   overflow: hidden;
 }
 #stage, #preview.erasing { cursor: crosshair; touch-action: none; }
+#preview.ocr-selecting { cursor: crosshair; touch-action: none; }
+.ocr-outline { position: absolute; pointer-events: none; border: 2px dashed #1457ab; background: rgba(35,94,180,.12); box-sizing: border-box; }
 #stage canvas, #preview canvas { width: 100%; }
 .rect { position: absolute; pointer-events: none; border: 2px solid var(--blue); box-shadow: 0 0 0 5000px #13172154; }
 #status {
