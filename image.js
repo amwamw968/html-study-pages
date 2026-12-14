@@ -29,6 +29,108 @@
     return out;
   }
 
+  function rotate(source, angle) {
+    angle = ((angle % 360) + 360) % 360;
+    const transposed = angle === 90 || angle === 270;
+    const out = surface(transposed ? source.height : source.width, transposed ? source.width : source.height);
+    const ctx = out.getContext('2d');
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.drawImage(source, -source.width / 2, -source.height / 2);
+    return out;
+  }
+
+  const luma = (r,g,b) => (77*r + 150*g + 29*b) >> 8;
+  function sample(source, side = 760) {
+    const s = Math.min(1, side / Math.max(source.width, source.height));
+    const img = surface(source.width * s, source.height * s);
+    img.getContext('2d').drawImage(source, 0, 0, img.width, img.height);
+    const {width:w, height:h} = img;
+    const d = img.getContext('2d').getImageData(0,0,w,h).data;
+    img.width = img.height = 0;
+    return {w,h,d,sx:source.width/w,sy:source.height/h};
+  }
+
+  function bands(rows, floor, gap = 1) {
+    const groups = [];
+    rows.forEach((v,i) => {
+      if (v <= floor) return;
+      const last = groups[groups.length - 1];
+      if (last && i-last.end <= gap + 1) last.end = i;
+      else groups.push({start:i,end:i});
+    });
+    return groups;
+  }
+
+  function detectOrientation(canvas) {
+    const {w,h,d} = sample(canvas, 620), mask = new Uint8Array(w*h);
+    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+      const i=y*w+x, j=i*4;
+      const l=luma(d[j],d[j+1],d[j+2]);
+      const k=(Math.min(w-1,x+3)+y*w)*4, m=((y+1)*w+x)*4;
+      const n=(Math.max(0,x-3)+y*w)*4, o=((y-1)*w+x)*4;
+      const local=Math.max(luma(d[k],d[k+1],d[k+2]),luma(d[m],d[m+1],d[m+2]),
+        luma(d[n],d[n+1],d[n+2]),luma(d[o],d[o+1],d[o+2]));
+      if (l<195 && local-l>24 && Math.max(d[j],d[j+1],d[j+2])-Math.min(d[j],d[j+1],d[j+2])<70) mask[i]=1;
+    }
+    function axis(vertical) {
+      const ww = vertical ? h : w, hh = vertical ? w : h;
+      const total = new Int32Array(hh);
+      const left = new Int32Array(hh).fill(ww), right = new Int32Array(hh).fill(-1);
+      const scores=[];
+      for(let k=1;k<=4;k++){
+        const xs=Math.floor(ww*(.03+(k-1)*.235)), xe=Math.floor(ww*(.03+k*.235));
+        const p=new Int32Array(hh);
+        for(let y=Math.floor(hh*.05);y<hh*.95;y++) for(let x=xs;x<xe;x++) {
+          if(!mask[vertical?x*w+w-1-y:y*w+x]) continue;
+          p[y]++;total[y]++;
+          if(x<left[y])left[y]=x;if(x>right[y])right[y]=x;
+        }
+        const sum=p.reduce((a,b)=>a+b,0);
+        if(sum<150)continue;
+        // Text rows show repeated ink/gap contrast in independent strips.
+        let diff=0;const step=Math.max(3,Math.round(hh*.011));
+        for(let j=step;j<hh-step;j++) diff+=Math.abs(p[j-step]-p[j+step]);
+        const group=bands(p,Math.max(1,sum/hh*.55),1)
+          .filter(b=>b.end-b.start+1>=2 && b.end-b.start+1<hh*.12).length;
+        if(group>=3) scores.push(diff/sum*Math.min(1,group/6));
+      }
+      const lines=bands(total,Math.max(3,ww*.016),1).filter(b=>b.end-b.start+1>=3 && b.end-b.start+1<hh*.075)
+        .map(b=>{
+          let l=ww,r=-1;
+          for(let y=b.start;y<=b.end;y++){l=Math.min(l,left[y]);r=Math.max(r,right[y]);}
+          return {l,r};
+        }).filter(a=>a.r-a.l>ww*.21);
+      // Left-aligned printed rows tend to begin at the same margin and end ragged.
+      function support(values) {
+        let best=0;
+        for(const p of values) if(p<=ww*.28) best=Math.max(best,
+          values.filter(v=>Math.abs(p-v)<Math.max(4,ww*.02)).length);
+        return best;
+      }
+      return {score:scores.reduce((a,b)=>a+b,0)/Math.max(2,scores.length), count:lines.length,
+        margin:support(lines.map(a=>a.l))-support(lines.map(a=>ww-1-a.r))};
+    }
+    const H=axis(false),V=axis(true);
+    const sideways=(w>h*1.06 || h>w*1.26) && V.score>H.score*1.48 && V.score>.50 && V.count>=(w>h?4:8);
+    if(sideways && Math.abs(V.margin)>=Math.max(2,V.count*.24)) {
+      return {angle:V.margin>0?270:90,confidence:.8,reason:'正文行方向与对齐边缘一致，转正后请核对',applied:true};
+    }
+    if(!sideways && H.score>V.score*1.7 && H.count>=5 && H.margin<=-Math.max(4,H.count*.55)) {
+      return {angle:180,confidence:.76,reason:'判断文字可能倒置，根据印刷正文边缘转正，请核对',applied:true};
+    }
+    const uncertain=sideways || V.score>H.score*1.22;
+    return {angle:0,confidence:uncertain?.35:(H.count>=3?.73:.28),
+      reason:uncertain?'似乎横拍但无法确认朝向，请手动旋转':(H.count>=3?'保留原方向（横版试卷不强制竖排）':'正文线索不足，保留原方向'),applied:false};
+  }
+
+  function preparePage(canvas, name, pageNumber, orient) {
+    const orientation = orient ? detectOrientation(canvas) : {angle:0,confidence:0,applied:false,reason:'保留导入方向'};
+    return orientation.applied
+      ? {canvas:rotate(canvas,orientation.angle),originalCanvas:canvas,name,pageNumber,orientation}
+      : {canvas,name,pageNumber,orientation};
+  }
+
   // Each page uses at most 2.25 MP; keep the original file and canvas untouched.
   function scaleFor(w, h, side) {
     return Math.min(side / Math.max(w, h), Math.sqrt(2250000 / (w * h)));
@@ -73,30 +175,13 @@
       onProgress(isPDF ? '正在准备 PDF 阅读器…' : '正在读取第 ' + (pages.length + 1) + ' 页…');
       if (isPDF) {
         await readPDF(file, side, checkCount, onProgress, (canvas, pageNumber) => {
-          pages.push({ canvas, name, pageNumber });
+          pages.push(preparePage(canvas, name, pageNumber, options.autoRotate !== false));
         });
       } else {
-        pages.push({ canvas: await photo(file, side), name, pageNumber: 1 });
+        pages.push(preparePage(await photo(file, side), name, 1, options.autoRotate !== false));
       }
     }
     return pages;
-  }
-
-  // Only saturated red or blue is removed. Neutral black handwriting needs the eraser.
-  function cleanMarks(source, {red = true, blue = true} = {}) {
-    const out = crop(source, { x: 0, y: 0, w: source.width, h: source.height });
-    const ctx = out.getContext('2d');
-    const pixels = ctx.getImageData(0, 0, out.width, out.height);
-    const d = pixels.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i], g = d[i + 1], b = d[i + 2];
-      if ((red && r > 70 && r - g > 26 && r - b > 18) ||
-          (blue && b > 65 && b - r > 26 && b - g > 17)) {
-        d[i] = d[i + 1] = d[i + 2] = 255;
-      }
-    }
-    ctx.putImageData(pixels, 0, 0);
-    return out;
   }
 
   // Mutates the working copy only. Single taps paint dots, drags paint round strokes.
@@ -124,53 +209,218 @@
     return canvas;
   }
 
-  // Red marks can also be ticks or printed figures. Suggest bands only, never grade.
+  function pigment(r,g,b,blue=false) {
+    return blue ? Math.min(b-r,b-g) : Math.min(r-g,r-b);
+  }
+
+  // Preserve dark text. For graphite, remove only pale neutral ink in sparse
+  // areas not next to groups of dark strokes (a crude print-preservation rule).
+  function cleanMarks(source, {red=true,blue=true,pencil=false,strength=.5} = {}) {
+    const out=crop(source,{x:0,y:0,w:source.width,h:source.height});
+    if (!(red||blue||pencil)) return out;
+    const {width:w,height:h}=out,ctx=out.getContext('2d');
+    const image=ctx.getImageData(0,0,w,h), d=image.data;
+    const s=clamp(Number(strength)||0,0,1);
+    const block=Math.max(10,Math.round(w*.023)), cols=Math.ceil(w/block);
+    const dark=pencil?new Uint16Array(cols*Math.ceil(h/block)):null;
+    const gray=pencil?new Uint8Array(w*h):null;
+    const tones=[];
+    for(let y=6;y<h;y+=27)for(let x=6;x<w;x+=27){
+      const k=(y*w+x)*4;
+      tones.push(luma(d[k],d[k+1],d[k+2]));
+    }
+    tones.sort((a,b)=>a-b);
+    const paper=tones[Math.floor(tones.length*.78)]??255;
+    const dimPaper=paper<208 && s>.35;
+    const neighbors=[[-1,0],[1,0],[0,-1],[0,1]];
+    if(dark) for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const j=(y*w+x)*4, r=d[j],g=d[j+1],b=d[j+2];
+      gray[y*w+x]=luma(r,g,b);
+      if(Math.max(r,g,b)<119 && Math.max(r,g,b)-Math.min(r,g,b)<28)
+        dark[Math.floor(y/block)*cols+Math.floor(x/block)]++;
+    }
+    for(let y=0,j=0;y<h;y++) for(let x=0;x<w;x++,j+=4) {
+      const r=d[j],g=d[j+1],b=d[j+2], l=luma(r,g,b);
+      const upper=Math.max(r,g,b);
+      const color=Math.max(red && r>72?pigment(r,g,b):0,blue && b>65?pigment(r,g,b,true):0);
+      if(color>(dimPaper ? 18-s*21 : 40-s*24) && upper>l+(dimPaper?2:7)) {
+        // Restore ink-on-paper brightness rather than painting rectangular patches.
+        const factor=clamp((color-22+s*10)/34,.42,1);
+        let replacement=Math.min(255,upper+(color*factor));
+        if(dimPaper) replacement=Math.max(upper,paper);
+        else if (replacement>=234 || color>62) replacement=255;
+        d[j]=d[j+1]=d[j+2]=Math.round(replacement);
+      } else if(dark && l>=Math.round(170-s*68) && l<228 && upper-Math.min(r,g,b)<24) {
+        const bx=Math.floor(x/block),by=Math.floor(y/block);
+        let nearby=0;
+        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+          if(bx+ox>=0&&bx+ox<cols)nearby+=dark[(by+oy)*cols+bx+ox]||0;
+        }
+        if(nearby>Math.max(2,block*block*(.025+s*.025))) continue;
+        // Require local paper contrast: leave even scan shadows alone.
+        const dx=Math.max(2,Math.round(block*.27));
+        let background=l,n=0;
+        for(const [ux,uy] of neighbors){
+          const ox=ux*dx,oy=uy*dx;
+          if(x+ox<0||x+ox>=w||y+oy<0||y+oy>=h)continue;
+          const g0=gray[(y+oy)*w+x+ox];
+          if(g0>l+13){background=Math.max(background,g0);n++;}
+        }
+        if(n>=2) d[j]=d[j+1]=d[j+2]=background;
+      }
+    }
+    ctx.putImageData(image,0,0);
+    return out;
+  }
+
+  function redClusters(w,h,d,weak=false) {
+    const mask=new Uint8Array(w*h), queue=new Uint32Array(w*h);
+    const red=new Uint8Array(w*h);
+    for(let i=0;i<mask.length;i++){
+      const j=i*4, r=d[j],g=d[j+1],b=d[j+2];
+      if(r>84 && (weak ? r-g>1 && r-b>2 : pigment(r,g,b)>42)) red[i]=1;
+    }
+    // One-pixel bridge covers thin breaks from compression/downsampling.
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++) {
+      const i=y*w+x;
+      mask[i]=red[i]||((red[i-1]&&red[i+1])||(red[i-w]&&red[i+w])?1:0);
+    }
+    const out=[];
+    for(let i=0;i<mask.length;i++){
+      if(!mask[i]) continue;
+      let head=0,end=1;queue[0]=i;mask[i]=0;
+      let x0=w,x1=-1,y0=h,y1=-1;
+      while(head<end){
+        const k=queue[head++],x=k%w,y=Math.floor(k/w);
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          const n=k+dy*w+dx;
+          if(mask[n]){mask[n]=0;queue[end++]=n;}
+        }
+      }
+      const cw=x1-x0+1,ch=y1-y0+1, density=end/(cw*ch);
+      if(y0<h*.11 || x0<w*.007 || x1>w*.993) continue;
+      if(end<13 || Math.min(cw,ch)<8 || cw>w*.19 || ch>h*.13 || density>.77 || density<.035) continue;
+      const hist = new Uint32Array(8), diagonals=[0,0];
+      let center=0, sumX=0,sumY=0,sumXY=0,x2=0,y2=0;
+      for(let k=0;k<end;k++){
+        const xx=((queue[k]%w-x0)/(cw-1)-.5)*2;
+        const yy=((Math.floor(queue[k]/w)-y0)/(ch-1)-.5)*2;
+        sumX+=xx;sumY+=yy;sumXY+=xx*yy;x2+=xx*xx;y2+=yy*yy;
+        if(Math.abs(xx)<.33&&Math.abs(yy)<.33)center++;
+        const theta = Math.floor(((Math.atan2(yy,xx)+Math.PI)/(2*Math.PI)*8+.5))%8;
+        if(Math.hypot(xx,yy)>.37)hist[theta]++;
+        if (Math.abs(xx)>.22 && Math.abs(yy)>.22) {
+          if (Math.abs(xx-yy)<.39) diagonals[0]++;
+          if (Math.abs(xx+yy)<.39) diagonals[1]++;
+        }
+      }
+      let kind,confidence,reason;
+      const diagonalSupport=Math.min(hist[1],hist[3],hist[5],hist[7]);
+      const large = Math.min(cw,ch)>=Math.max(8,Math.min(w,h)*.023);
+      const corr = (sumXY-sumX*sumY/end)/Math.sqrt((x2-sumX*sumX/end)*(y2-sumY*sumY/end));
+      if(!weak && large && cw/ch>=.58 && cw/ch<=1.8 && center/end>.055 && diagonalSupport>=end*.062 &&
+          Math.min(...diagonals)>end*.19 && diagonals[0]+diagonals[1]>=end*.61){
+        kind='cross';confidence=.87;reason='识别到疑似红叉（两条交叉笔画）';
+      } else if(!weak && large && cw/ch>=.55 && cw/ch<=2.5 && center/end<.065 &&
+          Array.from(hist).filter(v=>v>=end*.036).length>=7) {
+        let neutral=0;
+        for(let y=y0+Math.floor(ch/3);y<y0+Math.ceil(ch*2/3);y++)
+          for(let x=x0+Math.floor(cw/3);x<x0+Math.ceil(cw*2/3);x++){
+            const j=(y*w+x)*4;
+            if(luma(d[j],d[j+1],d[j+2])<158&&Math.abs(d[j]-d[j+1])<14)neutral++;
+          }
+        if(x0>w*.15 && neutral<Math.max(3,cw*ch*.009))continue;
+        kind='circle';confidence=.61;reason='识别到疑似红圈（也可能是标注或印刷图示）';
+      } else if(weak && ch>=8 && cw>=Math.max(13,w*.017) && cw<w*.056 &&
+          ch<h*.065 && cw/ch>.91 && cw/ch<3.8 && corr>.92) {
+        kind='slash';confidence=.49;reason='识别到疑似浅红斜线，可能是划去答案，也可能只是批注';
+      } else continue; // Skip ticks and unreadable scores. A slash is low evidence.
+      out.push({x:x0,y:y0,w:cw,h:ch,kind,confidence,reason});
+    }
+    return out;
+  }
+
+  function splitColumn({w,h,d}) {
+    // Detect a central gutter so candidate boxes stay inside their own column.
+    const proj=new Uint32Array(w);
+    const l=new Uint8Array(w*h);
+    for(let i=0;i<l.length;i++)l[i]=luma(d[i*4],d[i*4+1],d[i*4+2]);
+    for(let y=Math.max(3,Math.floor(h*.12));y<h*.94;y++)for(let x=3;x<w-3;x++){
+      const i=y*w+x;
+      if(Math.max(l[i-3],l[i+3],l[i-w*2],l[i+w*2])-l[i]>17)proj[x]++;
+    }
+    let gutter=null;
+    const left=proj.subarray(Math.round(w*.10),Math.round(w*.39)).reduce((a,b)=>a+b,0);
+    const right=proj.subarray(Math.round(w*.61),Math.round(w*.90)).reduce((a,b)=>a+b,0);
+    if(Math.min(left,right)>h*2){
+      const low=proj.map((v,x)=>+(x>w*.38&&x<w*.61&&v<h*.015));
+      const cuts=bands(low,0,0).filter(b=>b.end-b.start>=w*.022);
+      if(cuts.length){
+        cuts.sort((a,b)=>b.end-b.start-(a.end-a.start));
+        gutter=Math.round((cuts[0].start+cuts[0].end)/2);
+      }
+    }
+    return gutter;
+  }
+
+  function findGutter(canvas) {
+    if(canvas.width<canvas.height*1.12) return null;
+    const sm=sample(canvas), x=splitColumn(sm);
+    return x==null ? null : Math.round(x*sm.sx);
+  }
+
   function suggestRegions(source) {
-    const scale = Math.min(1, 900 / Math.max(source.width, source.height));
-    const img = surface(source.width * scale, source.height * scale);
-    const { width: w, height: h } = img;
-    const ctx = img.getContext('2d');
-    ctx.drawImage(source, 0, 0, w, h);
-    const d = ctx.getImageData(0, 0, w, h).data;
-    const ink = new Uint16Array(h);
-    const groups = [];
-    let active;
-    for (let y = 0, i = 0; y < h; y++) {
-      let red = 0;
-      for (let x = 0; x < w; x++, i += 4) {
-        const r = d[i], g = d[i+1], b = d[i+2];
-        if (r > 95 && r - g > 44 && r - b > 32) red++;
-        if (r + g + b < 510) ink[y]++;
-      }
-      if (!red) continue;
-      if (!active || y - active.end > Math.max(4, h * .024)) {
-        active = {start: y, end: y, count: 0};
-        groups.push(active);
-      }
-      active.end = y;
-      active.count += red;
+    const sm=sample(source),{w,h,d,sx,sy}=sm;
+    const strong=redClusters(w,h,d);
+    const weak=source.width>source.height*1.12 ? redClusters(w,h,d,true) : [];
+    const marks=strong.concat(weak.filter(a=>!strong.some(b=>Math.abs(a.x-b.x)<12&&Math.abs(a.y-b.y)<12)));
+    if(!marks.length) return [];
+    const gutter=source.width>source.height*1.12?splitColumn(sm):null;
+    const gray = new Uint8Array(w*h);
+    for(let i=0;i<gray.length;i++)gray[i]=luma(d[i*4],d[i*4+1],d[i*4+2]);
+    const text=(x,y)=>{
+      const i=y*w+x,j=i*4;
+      return gray[i]<192 &&
+        (gray[i]<135||Math.max(gray[i-3]||0,gray[i+3]||0,gray[i-2*w]||0,gray[i+2*w]||0)-gray[i]>22) &&
+        Math.max(d[j],d[j+1],d[j+2])-Math.min(d[j],d[j+1],d[j+2])<48;
+    };
+    const intervals=gutter==null?[[0,w]]:[[0,gutter],[gutter,w]], regions=[];
+    for(const [a,b] of intervals) {
+      const rows=new Uint32Array(h);
+      for(let y=0;y<h;y++)for(let x=a;x<b;x++)if(text(x,y))rows[y]++;
+      const lines=bands(rows,Math.max(2,(b-a)*.013),2).filter(n=>n.end-n.start<.07*h);
+      const lane=marks.filter(m=>m.x+m.w/2>=a&&m.x+m.w/2<b).sort((p,q)=>p.y-q.y);
+      const gaps=lines.slice(1).map((l,i)=>l.start-lines[i].end-1).sort((p,q)=>p-q);
+      const gapMin=Math.max(7,h*.014,(gaps[Math.floor(gaps.length*.45)]??3)*1.45);
+      const gapEdges=[];
+      for(let i=1;i<lines.length;i++) if(lines[i].start-lines[i-1].end>gapMin)
+        gapEdges.push(Math.round((lines[i].start+lines[i-1].end)/2));
+      lane.forEach((m)=>{
+        const y=m.y+m.h/2;
+        const anchor=lines.reduce((best,row)=>
+          Math.abs((row.start+row.end)/2-y)<Math.abs((best.start+best.end)/2-y)?row:best,
+          {start:-h,end:-h});
+        const distance=Math.min(Math.abs(anchor.start-y),Math.abs(anchor.end-y));
+        const associated=distance<Math.max(h*.06,m.h);
+        const lo=Math.min(m.y,associated?anchor.start:m.y),hi=Math.max(m.y+m.h,associated?anchor.end:m.y+m.h);
+        // Faint slashes are kept as review hints, not diagnoses. Some photos
+        // have bleed-through that prevents locating a dependable baseline.
+        const topGap=gapEdges.filter(e=>e<lo&&e>lo-h*.15).pop();
+        const botGap=gapEdges.find(e=>e>hi&&e<hi+h*.10);
+        const top=Math.max(0,topGap??Math.round(lo-h*.066));
+        const bottom=Math.min(h,botGap??Math.round(hi+h*.048));
+        regions.push({x:Math.round(a*sx),y:Math.floor(top*sy),w:Math.round(b*sx)-Math.round(a*sx),
+          h:Math.ceil(bottom*sy)-Math.floor(top*sy),kind:m.kind,
+          confidence:Math.max(.3,m.confidence-(associated?0:.19)),
+          reason:m.reason+(associated?'，已定位附近印刷正文，仍需核对':'，附近题干不明确，请调整范围'),
+          mark:{x:Math.round(m.x*sx),y:Math.round(m.y*sy),w:Math.round(m.w*sx),h:Math.round(m.h*sy)}});
+      });
     }
-    img.width = img.height = 0;
-    const marks = groups.filter(g => g.count >= Math.max(5, w * .012) && g.end - g.start < h * .45);
-    // Walk toward the nearest low-ink row to avoid splitting a printed text line.
-    function edge(a, b) {
-      const lo = clamp(Math.round(a), 0, h - 1), hi = clamp(Math.round(b), lo, h - 1);
-      let best = Math.floor((lo + hi) / 2), score = Infinity;
-      for (let y = lo; y <= hi; y++) {
-        const cost = ink[y] + (ink[y-1] || 0) + (ink[y+1] || 0) + Math.abs(y - (lo + hi) / 2) * .1;
-        if (cost < score) { score = cost; best = y; }
-      }
-      return best;
-    }
-    const sy = source.height / h;
-    return marks.map(({start, end}, i) => {
-      const prev = marks[i-1], next = marks[i+1];
-      const above = prev ? (prev.end + start) / 2 : 0;
-      const below = next ? (end + next.start) / 2 : h;
-      const top = Math.floor(sy * Math.max(above, edge(start - .105 * h, start - .04 * h)));
-      const bottom = Math.ceil(sy * Math.min(below, edge(end + .035 * h, end + .09 * h) + 1));
-      return { x: 0, y: top, w: source.width, h: Math.min(source.height, bottom) - top };
-    });
+    return regions.sort((a,b)=>a.x-b.x||a.y-b.y).filter((region,i,all)=>{
+      return !all.slice(0,i).some(r=>r.x===region.x &&
+        Math.min(r.y+r.h,region.y+region.h)-Math.max(r.y,region.y)>.83*Math.min(r.h,region.h));
+    }).slice(0,32);
   }
 
   // Optional engines are loaded on demand. Digests pin all code and models;
@@ -178,7 +428,7 @@
   const npm = 'https://cdn.jsdelivr.net/npm/';
   const pdfBase = npm + 'pdfjs-dist@4.10.38/legacy/build/';
   const ocrBase = npm + 'tesseract.js@6.0.1/dist/';
-  const dataBase = 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0';
+  const dataBase = 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@4.1.0';
 
   async function resource(url, digest) {
     const signal = new AbortController();
@@ -253,15 +503,78 @@
     `);
   }
 
-  async function recognize(canvas, onProgress = noop) {
-    onProgress('正在准备中英文识别引擎，首次下载约 11 MB…');
-    const [main, worker, core, zh, en] = await Promise.all([
+  function prepareOCR(canvas, mode) {
+    const {w,h,d}=sample(canvas,520), points=[];
+    for(let y=8;y<h-8;y+=2)for(let x=6;x<w-6;x+=2){
+      const j=(y*w+x)*4,k=j+16;
+      if(luma(d[j],d[j+1],d[j+2])+23<luma(d[k],d[k+1],d[k+2]))points.push([x-w/2,y]);
+    }
+    let angle=0, score=0, original=0;
+    if(points.length>=45) for(let a=-7; a<=7; a+=.5){
+      const counts=new Uint16Array(h+100), sl=Math.tan(a*Math.PI/180);
+      for(const [x,y] of points)counts[Math.round(y+x*sl)+50]++;
+      const value=counts.reduce((acc,v)=>acc+v*v,0);
+      if(a===0) original=value;
+      if(value>score){angle=a;score=value;}
+    }
+    if(score<original*1.065)angle=0;
+    const up=Math.min(1.65,2000/Math.max(canvas.width,canvas.height),Math.sqrt(2450000/(canvas.width*canvas.height)));
+    const a=angle*Math.PI/180, sin=Math.abs(Math.sin(a)),cos=Math.abs(Math.cos(a));
+    const pad=14, nw=Math.ceil(up*(canvas.width*cos+canvas.height*sin))+pad*2;
+    const nh=Math.ceil(up*(canvas.height*cos+canvas.width*sin))+pad*2;
+    const out=surface(nw,nh), ctx=out.getContext('2d');
+    ctx.translate(nw/2,nh/2);ctx.rotate(a);
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(canvas,-canvas.width*up/2,-canvas.height*up/2,canvas.width*up,canvas.height*up);
+    ctx.setTransform(1,0,0,1,0,0);
+    const image=ctx.getImageData(0,0,nw,nh), data=image.data;
+    const gray=new Uint8Array(nw*nh);
+    const block=48, cols=Math.ceil(nw/block), rows=Math.ceil(nh/block);
+    const grid=new Uint8Array(cols*rows);
+    for(let i=0;i<gray.length;i++){const j=i*4;gray[i]=luma(data[j],data[j+1],data[j+2]);}
+    for(let by=0;by<rows;by++) for(let bx=0;bx<cols;bx++){
+      const vals=[];
+      for(let y=by*block;y<Math.min(nh,(by+1)*block);y+=4)
+        for(let x=bx*block;x<Math.min(nw,(bx+1)*block);x+=4)vals.push(gray[y*nw+x]);
+      vals.sort((p,q)=>p-q);
+      grid[by*cols+bx]=vals[Math.floor(vals.length*.72)];
+    }
+    const projection=new Uint32Array(nh);
+    for(let y=0,i=0;y<nh;y++)for(let x=0;x<nw;x++,i++) {
+      const gx=clamp((x+.5)/block-.5,0,cols-1),gy=clamp((y+.5)/block-.5,0,rows-1);
+      const l=Math.floor(gx),t=Math.floor(gy),r=Math.min(l+1,cols-1),b=Math.min(t+1,rows-1),u=gx-l,v=gy-t;
+      const bg=(grid[t*cols+l]*(1-u)+grid[t*cols+r]*u)*(1-v)+(grid[b*cols+l]*(1-u)+grid[b*cols+r]*u)*v;
+      const drop=bg-gray[i];
+      const z=255-clamp((drop-5)*3.8,0,255);
+      data[i*4]=data[i*4+1]=data[i*4+2]=z;
+      if(z<168)projection[y]++;
+    }
+    ctx.putImageData(image,0,0);
+    const lines=bands(projection,Math.max(3,nw*.008),3).filter(g=>g.end-g.start>=3);
+    const psm=mode==='line' ? '7' : mode==='question' ? '6' :
+      lines.length===1 && nw>nh*1.5 ? '7' : mode==='auto' && (nh>nw*1.1 || findGutter(canvas)) ? '3' : '6';
+    return {canvas:out,psm,angle};
+  }
+
+  const normalizeOCR = text => text
+    .replace(/([\p{Script=Han}，。！？：、；]) +(?=[\p{Script=Han}，。！？：、；])/gu,'$1')
+    .trim();
+
+  let modelAssets;
+  function getOCRAssets() {
+    modelAssets ||= Promise.all([
       resource(ocrBase + 'tesseract.min.js', 'EP/3hIQGd1nEMCigKnLXbQuQ6xcwK7I7WKnsVBC8kos='),
       resource(ocrBase + 'worker.min.js', 'OGRVmQQyOcDrbbCKZQSpLc3CkiAFNfPpM5zXfERDuEI='),
       resource(npm + 'tesseract.js-core@6.0.0/tesseract-core-lstm.wasm.js', 'd1o1328q4QDgJglEPmvVyvzQeYPdYXVFTKSkMqdzBoc='),
-      resource(dataBase + '/chi_sim.traineddata', 'pfy28NseHW2FIvOdtOhI8FmEZpFy5YTo12trMUHh9zA='),
-      resource(dataBase + '/eng.traineddata', 'fUMivSp3SXJIeWg/w5EstULxmQbIO8waUhMlVkJxcLI=')
-    ]);
+      resource(dataBase + '/chi_sim.traineddata', 'T+8tEwbI6HYW1NPkxsZ/r11EvjNCKQz48vD246p+c1s='),
+      resource(dataBase + '/eng.traineddata', 'goCu0Hgv4nJXpo6hD+fvMkyg+Nhb0v0UXRwrVgvLZro=')
+    ]).catch(error=>{modelAssets=null;throw error;});
+    return modelAssets;
+  }
+
+  async function recognize(canvas, onProgress = noop, {mode='auto'}={}) {
+    onProgress('正在准备高精度中英文识别（首次约 33 MB，本机处理）…');
+    const [main, worker, core, zh, en] = await getOCRAssets();
     const mainURL = scriptURL(main), workerURL = scriptURL(worker), coreURL = scriptURL(core);
     const zhURL = URL.createObjectURL(new Blob([zh])), enURL = URL.createObjectURL(new Blob([en]));
     const bootstrap = ocrWorkerURL(workerURL, zhURL, enURL);
@@ -281,15 +594,24 @@
         errorHandler: noop
       });
       const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(Error('timeout')), 60000);
+        timer = setTimeout(() => reject(Error('timeout')), 90000);
       });
       try { engine = await Promise.race([ready, timeout]); }
       catch (error) {
         ready.then(late => late.terminate(), noop);
         throw error;
       }
-      const result = await Promise.race([engine.recognize(canvas), timeout]);
-      return result.data.text.trim();
+      onProgress('正在校正倾斜、增强印刷文字对比…');
+      const prepared=prepareOCR(canvas,mode);
+      try {
+        await Promise.race([engine.setParameters({tessedit_pageseg_mode:prepared.psm,user_defined_dpi:'300'}),timeout]);
+        const main=await Promise.race([engine.recognize(prepared.canvas),timeout]);
+        if(main.data.confidence>=74 && main.data.text.trim())return normalizeOCR(main.data.text);
+        onProgress('正在用原图复核低置信度内容…');
+        const alternate=await Promise.race([engine.recognize(canvas),timeout]);
+        const value=alternate.data.confidence>main.data.confidence+3 || !main.data.text.trim() ? alternate : main;
+        return normalizeOCR(value.data.text);
+      } finally { prepared.canvas.width=prepared.canvas.height=0; }
     } catch {
       throw Error('本地文字识别失败，请缩小选区或手动录入。');
     } finally {
@@ -299,5 +621,5 @@
     }
   }
 
-  window.MistakeImage = Object.freeze({loadFiles, crop, cleanMarks, erase, suggestRegions, recognize});
+  window.MistakeImage = Object.freeze({loadFiles, crop, cleanMarks, erase, suggestRegions, recognize, rotate, detectOrientation, findGutter});
 })();

@@ -69,15 +69,35 @@
         </div>
         <div class="columns">
           <section class="box" id="finder">
-            <h2>框选一道错题</h2>
-            <p>拖动框选，或点下方红笔候选。红笔不一定代表错题，请核对。</p>
+            <div class="line spread">
+              <h2>自动找错题</h2>
+              <div class="line">
+                <button hidden id="stackWidth">并排看原卷</button>
+                <button id="rotateLeft" aria-label="向左旋转 90 度">↶ 90°</button>
+                <button id="rotateRight" aria-label="向右旋转 90 度">↷ 90°</button>
+              </div>
+            </div>
+            <div class="line">
+              <p id="orientation" role="status"></p>
+              <label id="dividerLabel" hidden>中缝位置 <input type="range" id="divider" min="35" max="65" value="50"></label>
+              <button hidden id="resetOrientation">恢复导入方向</button>
+            </div>
+            <p>自动定位疑似批改的位置，尝试匹配到所在题目。请核对，或在试卷上手动画框。</p>
             <div class="line" id="regions"></div>
+            <div class="candidates" id="candidates" hidden>
+              <div id="regionList" aria-label="本页候选错题"></div>
+              <div class="line spread">
+                <button id="selectPage">勾选本页较强候选</button>
+                <button id="batchAdd" class="primary">确认并保存已勾选</button>
+              </div>
+              <p id="batchSummary" role="status"></p>
+            </div>
             <div id="stage">
               <div id="paperImg"></div>
-              <div hidden id="rect"></div>
             </div>
             <details>
-              <summary>调整框选范围（像素）</summary>
+              <summary>修正选区（原卷像素）</summary>
+              <p>正在查看候选时，应用会更新该候选的范围，也会用于批量入库。</p>
               <div class="line">
                 <label>左<input id="x" type="number" min="0" value="0"></label>
                 <label>上<input id="y" type="number" min="0" value="0"></label>
@@ -98,15 +118,18 @@
               <div class="line edits">
                 <label><input id="red" type="checkbox"> 去红笔</label>
                 <label><input id="blue" type="checkbox"> 去蓝笔</label>
+                <label><input id="pencil" type="checkbox"> 去浅灰手写</label>
+                <button id="compare" aria-pressed="false">对照原图</button>
                 <button id="revert">还原原图</button>
               </div>
+              <p class="cleanup-warning">红字、蓝字和彩色图形可能一起被清掉。请对照原图，必要时关闭相应颜色。黑笔与印刷重叠时，先保留原图，再手动调整。</p>
               <div class="line">
                 <button id="erase" aria-pressed="false">手动擦除</button>
                 <label class="line">笔刷<input type="range" min="3" max="52" value="16" id="brush"></label>
                 <button id="undo" disabled>撤销</button>
               </div>
               <div id="preview"></div>
-              <p>按颜色清理可能误删印刷内容。黑笔或铅笔请开启手动擦除后在题图上涂抹。</p>
+              <p id="compareTip" hidden>当前仅显示原图以便对照；保存仍以清理结果为准。</p>
               <div class="line pair">
                 <label>页码<input type="number" id="pageNumber" min="1" max="9999" value="1"></label>
                 <label>原题号<input id="questionNumber" maxlength="64" placeholder="如 12（2）"></label>
@@ -114,9 +137,13 @@
               <label>标签<input id="tags" placeholder="例如：分数，计算失误（逗号分隔）" maxlength="2080"></label>
               <div class="line spread">
                 <label for="text">题目文字（选填）</label>
-                <button id="ocr">识别题目文字</button>
+                <div class="line">
+                  <label for="ocrMode" class="sr-only">识别版式</label>
+                  <select id="ocrMode"><option value="question">单题（默认）</option><option value="line">单行文字</option><option value="auto">多栏或整页</option></select>
+                  <button id="ocr">识别题目文字</button>
+                </div>
               </div>
-              <textarea id="text" rows="3" maxlength="20000" placeholder="保留图形和公式可直接用题图，识别结果请校对。"></textarea>
+              <textarea id="text" rows="3" maxlength="20000" placeholder="含数学公式、分数、图形时以题图为准。识别结果请校对。"></textarea>
               <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000"></textarea></label>
               <button id="save" class="primary large">确认错题并入库</button>
             </div>
@@ -124,7 +151,7 @@
         </div>
       </div>
       <footer id="intakeTips">
-        <strong>框选错题 → 清理笔迹 → 确认入库 → 重组打印</strong>
+        <strong>导入即自动转正、找错题、清笔迹 → 人工核对入库 → 重组打印</strong>
         <p>照片在本机处理。PDF 和文字识别需联网下载引擎，不上传试卷。整卷不会自动保存，关闭页面前请先确认要留的题目。</p>
       </footer>
     </section>

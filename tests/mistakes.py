@@ -15,7 +15,8 @@ PHOTO = """() => {
   ctx.fillText('HELLO TEST 1234', 40, 185);
   ctx.fillText('SECOND 456', 40, 485);
   ctx.fillRect(350, 350, 100, 100);
-  ctx.fillStyle = 'red'; ctx.fillRect(626, 158, 46, 20);
+  ctx.strokeStyle = 'red'; ctx.lineWidth = 6; ctx.beginPath();
+  ctx.moveTo(622,147); ctx.lineTo(658,183); ctx.moveTo(658,147); ctx.lineTo(622,183); ctx.stroke();
   ctx.fillStyle = 'blue'; ctx.fillRect(676, 158, 46, 20);
   return c.toDataURL().split(',')[1];
 }"""
@@ -101,15 +102,22 @@ def run(browser, args):
     assert p.locator('#start').is_visible() and '16' in p.locator('#status').text_content()
     attach(p, '#upload', [photo, photo])
     assert p.locator('#pages button').count() == 2
-    p.locator('#regions button').first.click()
+    p.locator('#regionList button[data-region]').first.click()
     snap(p, 'desk')
     assert p.locator('#preview canvas').is_visible()
     top = int(p.locator('#y').input_value())
-    assert pixel(p, 640, 165-top) == [255,0,0]
+    left = int(p.locator('#x').input_value())
+    assert pixel(p, 640-left, 165-top) == [255,255,255]  # cleaned automatically
+    p.locator('#compare').click()
+    assert pixel(p, 640-left, 165-top) == [255,0,0] and p.locator('#compareTip').is_visible()
+    p.locator('#compare').click()
+    assert pixel(p, 640-left, 165-top) == [255,255,255]
+    p.locator('#revert').click()
+    assert pixel(p, 640-left, 165-top) == [255,0,0]
     p.locator('#red').check()
-    assert pixel(p,640,165-top) == [255]*3 and pixel(p,690,165-top) == [0,0,255]
+    assert pixel(p,640-left,165-top) == [255]*3 and pixel(p,690-left,165-top) == [0,0,255]
     p.locator('#blue').check()
-    assert pixel(p,690,165-top) == [255]*3
+    assert pixel(p,690-left,165-top) == [255]*3
     assert not external
     if args.engines:
         p.locator('#ocr').click()
@@ -160,7 +168,7 @@ def run(browser, args):
     p.locator('.card button').first.click()
     idle(p)
     p.locator('#revert').click()
-    assert pixel(p,640,165-top)[0] > 210 and pixel(p,640,165-top)[1] < 35
+    assert pixel(p,640-left,165-top)[0] > 210 and pixel(p,640-left,165-top)[1] < 35
     p.locator('#red').check()
     p.locator('#save').click()
     idle(p)
@@ -182,14 +190,14 @@ def run(browser, args):
     assert not p.locator('.keys').count()
     snap(p, 'exam')
     # The rendered print source must be the cleaned crop, not its archived original.
-    cleaned = p.locator('.question img').nth(1).evaluate('''async (img, top) => {
+    cleaned = p.locator('.question img').nth(1).evaluate('''async (img, [left, top]) => {
         await img.decode();
         const c = document.createElement('canvas');
         c.width = img.naturalWidth; c.height = img.naturalHeight;
         const ctx = c.getContext('2d');
         ctx.drawImage(img,0,0);
-        return Array.from(ctx.getImageData(640,165-top,1,1).data.slice(0,3));
-    }''', top)
+        return Array.from(ctx.getImageData(640-left,165-top,1,1).data.slice(0,3));
+    }''', [left,top])
     assert min(cleaned) > 225, cleaned
     graphic_pdf = p.pdf(prefer_css_page_size=True)
     assert graphic_pdf.startswith(b'%PDF')
@@ -222,7 +230,7 @@ def run(browser, args):
     snap(m, 'mobile')
     assert m.locator('#photo').get_attribute('capture') == 'environment'
     attach(m, '#camera', photo)
-    m.locator('#regions button').first.tap()
+    m.locator('#regionList button[data-region]').first.tap()
     snap(m, 'mobile-edit')
     m.locator('#red').tap()
     m.locator('#save').tap()
@@ -249,13 +257,87 @@ def run(browser, args):
         attach(p, '#upload', payload)
         assert p.locator('#pages button').count() == 2, p.locator('#status').text_content()
         p.locator('#pages button').nth(1).click()
-        p.locator('#regions button').first.click()
+        p.locator('#regions button').first.click()  # unmarked synthetic PDF
         p.locator('#save').click()
         idle(p)
         assert p.locator('#total').text_content() == '3'
         assert len(external) == 7 and all(method == 'GET' and not ref for method, _, ref in external), external
         print('OK: 2-page PDF and OCR via local engine fixtures (GET only)', flush=True)
+    # Candidate review: a two-column landscape is read vertically without
+    # rotating text, and a distinct paper turned sideways can be corrected.
+    q = page()
+    enter(q)
+    two_cols = q.evaluate("""() => {
+        const c = document.createElement('canvas');
+        c.width=1500; c.height=900;
+        const ctx=c.getContext('2d');
+        ctx.fillStyle='white'; ctx.fillRect(0,0,c.width,c.height);
+        ctx.font='25px sans-serif';
+        for (const x of [45,805]) {
+          ctx.fillStyle='#111';
+          for (let y=130;y<760;y+=93) ctx.fillText('Problem 2: Find the height or the area of the figure.',x,y);
+          ctx.strokeStyle='#f00'; ctx.lineWidth=5; ctx.beginPath();
+          ctx.moveTo(x+580,701); ctx.lineTo(x+630,753);
+          ctx.moveTo(x+630,701); ctx.lineTo(x+580,753); ctx.stroke();
+        }
+        return c.toDataURL().split(',')[1];
+    }""")
+    sample = {'name':'two-cols.png','mimeType':'image/png','buffer':base64.b64decode(two_cols)}
+    attach(q, '#upload', [sample, sample])
+    assert q.locator('#paperImg canvas').count() == 2
+    assert q.locator('#regionList .region-card').count() == 2
+    assert q.locator('#total').text_content() == '0'
+    assert q.locator('#batchAdd').is_disabled()
+    q.locator('#stackWidth').click()
+    assert q.locator('#paperImg canvas').count() == 1
+    assert q.locator('#paperImg canvas').evaluate('c => [c.width,c.height]') == [1500,900]
+    q.locator('#stackWidth').click()
+    assert q.locator('#paperImg canvas').count() == 2
+    q.locator('#regionList input').first.check()
+    q.locator('#pages button').nth(1).click()
+    q.locator('#regionList input').nth(1).check()
+    q.locator('#text').fill('Unrelated draft, which must not be discarded by a batch save.')
+    q.locator('#batchAdd').click()
+    idle(q)
+    assert q.locator('#total').text_content() == '2'
+    assert q.locator('#draft').is_visible() and 'Unrelated draft' in q.locator('#text').input_value()
+    assert q.locator('#regionList input').nth(1).is_disabled()
+    q.locator('#rotateRight').click()
+    idle(q)
+    assert q.locator('#paperImg canvas').evaluate('c => [c.width,c.height]') == [900,1500]
+    q.locator('#resetOrientation').click()
+    idle(q)
+    assert q.locator('#paperImg canvas').count() == 2
+    assert q.locator('#regionList input').nth(1).is_disabled()
+    assert q.locator('#total').text_content() == '2'
+    snap(q, 'v2-double-column')
+    q.locator('#finish').click()
+    sideways = q.evaluate("""() => {
+        const c = document.createElement('canvas');
+        c.width=900; c.height=1250;
+        const ctx=c.getContext('2d');
+        ctx.fillStyle='white'; ctx.fillRect(0,0,c.width,c.height);
+        const lines = ['Please finish problem A before tomorrow morning.',
+          '5. Calculate the area of the hatched rectangle below.',
+          'Use the short tables to solve each comparison.',
+          'Look at each group and find its missing number.',
+          'How many circles can be arranged on one sheet?',
+          'Show the order you would use to find the answer.',
+          'Multiply the number by four and divide it by one half.'];
+        ctx.fillStyle='#111'; ctx.font='27px sans-serif';
+        lines.forEach((line,i)=>ctx.fillText(line,80,178+i*96));
+        const wide=document.createElement('canvas');
+        wide.width=1250;wide.height=900;
+        const out=wide.getContext('2d');
+        out.translate(wide.width,0);out.rotate(Math.PI/2);out.drawImage(c,0,0);
+        return wide.toDataURL().split(',')[1];
+    }""")
+    attach(q, '#upload', {'name':'sideways.png','mimeType':'image/png','buffer':base64.b64decode(sideways)})
+    assert '已自动转正' in q.locator('#orientation').text_content(), q.locator('#orientation').text_content()
+    assert q.locator('#paperImg canvas').evaluate('c => [c.width,c.height]') == [900,1250]
+    print('OK: portrait preview of a landscape two-column sheet, sideways auto-correction, manual undo, batch review', flush=True)
     assert not errors, errors
+    q.context.close()
     p.context.close()
     m.context.close()
 

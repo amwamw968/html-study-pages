@@ -85,6 +85,28 @@
   let pages = [], index = 0, edit = null, draft = null, dirty = false;
   let urls = [];
   const current = () => pages[index];
+  const autoClean = Object.freeze({red:true, blue:true, pencil:true});
+  const cleanup = () => Object.fromEntries(Object.keys(autoClean).map(id => [id, $(id).checked]));
+  const release = canvas => { if (canvas) canvas.width = canvas.height = 0; };
+  const distinct = entry => !entry.saved;
+  const stronger = entry => !entry.saved && entry.confidence >= .6;
+  const selected = () => pages.flatMap((page, n) => page.regions.filter(r => r.checked && !r.saved)
+    .map(region => ({page, n, region})));
+  const overlap = (a, b) => Math.max(0, Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
+    Math.max(0, Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+  const nearlySame = (a, b) => {
+    const both = overlap(a, b);
+    return both / (a.w*a.h + b.w*b.h - both) >= .82;
+  };
+  const sourceName = name => name.replace(/\.[^.]+$/, '').slice(0,240);
+  let sourceDefault = '';
+  function scan(page) {
+    page.gutter = tools.findGutter?.(page.canvas) || null;
+    const regions = tools.suggestRegions(page.canvas);
+    page.regions = regions.slice(0,24).map(region => ({
+      ...region, saved: (page.savedAreas || []).some(saved => nearlySame(saved,region))
+    }));
+  }
   function picture(blob, alt) {
     const img = element('img');
     img.alt = alt;
@@ -110,8 +132,8 @@
     filterOptions();
     if (view === 'bank') cards();
   }
-  function show(next) {
-    if (busy && next === view) return;
+  function show(next, internal = false) {
+    if (busy && !internal) return;
     if (!busy) notify('');
     if (edit && next !== 'intake') {
       if (!discardOK()) return;
@@ -139,14 +161,22 @@
     if (pages.length >= 16) return warn('已达 16 页上限，结束本卷后可继续。');
     run(async () => {
       const next = await tools.loadFiles(files, progress, { maxPages: 16 - pages.length });
-      if (!pages.length) $('source').value = next[0].name.replace(/\.[^.]+$/, '').slice(0,240);
+      if (!pages.length) $('source').value = sourceDefault = sourceName(next[0].name);
+      for (let i = 0; i < next.length; i++) {
+        progress('正在寻找疑似错题：' + (i+1) + ' / ' + next.length + ' 页');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        release(next[i].originalCanvas); // quarter turns can be reversed without retaining a second full-size raster
+        delete next[i].originalCanvas;
+        scan(next[i]);
+      }
       const first = pages.length;
       pages.push(...next);
       $('start').hidden = true;
       $('workspace').hidden = false;
       if (!draft) openPage(first);
-      else pageButtons();
-      return '已载入 ' + next.length + ' 页' + (draft ? '，当前选区保留' : '，请框选错题');
+      else { pageButtons(); updateBatch(); }
+      const found = next.reduce((sum, page) => sum + page.regions.length, 0);
+      return '已分析 ' + next.length + ' 页，找到 ' + found + ' 处候选，请核对';
     });
   }
   function pageButtons() {
@@ -169,7 +199,7 @@
     dirty = false;
     $('draft').hidden = true;
     $('preview').replaceChildren();
-    $('rect').hidden = true;
+    mark(null);
     $('tip').hidden = false;
     for (const id of ['questionNumber','tags','text','answer']) $(id).value = '';
     setEraser(false);
@@ -178,44 +208,160 @@
     clearDraft();
     index = n;
     const page = current(), src = page.canvas;
-    $('paperImg').replaceChildren(src);
+    renderPaper(page);
     pageButtons();
-    page.regions ??= tools.suggestRegions(src);
-    $('regions').replaceChildren(...page.regions.map((r, i) =>
-      button('候选 ' + (i + 1), () => choose(r))));
-    if (!page.regions.length) $('regions').textContent = '未发现明显红笔，请手动框选。';
+    if (!$('source').value || $('source').value === sourceDefault) {
+      $('source').value = sourceDefault = sourceName(page.name);
+    }
+    const turn = page.manualAngle ?? page.orientation?.angle ?? 0;
+    $('resetOrientation').hidden = !turn;
+    $('orientation').textContent = (page.manualAngle != null ? '已手动调整方向。' :
+      page.orientation?.applied ? '已自动转正（' + turn + '°），请核对。' :
+        (page.orientation?.reason || '保留原方向，必要时手动旋转。')) +
+      (page.gutter ? ' 双栏可由左到右竖排查看。' : '');
     const full = {x:0, y:0, w:src.width, h:src.height};
-    $('regions').append(button('选整页', () => choose(full)));
+    $('regions').replaceChildren(button('选整页', () => choose(full)));
+    if (!page.regions.length) $('regions').prepend('未找到可核对候选，请手动框选。 ');
     rectFields(full);
+    renderRegions();
+    const first = page.regions.find(distinct);
+    if (first) choose(first, false);
+  }
+  function updateBatch() {
+    const n = selected().length;
+    $('batchAdd').disabled = !n;
+    $('selectPage').disabled = !current()?.regions.some(stronger);
+    $('candidates').hidden = !current()?.regions.length && !n;
+    $('batchSummary').textContent = '共勾选 ' + n + ' 题（含其他页）。较弱候选须逐题勾选，核对后再确认入库。';
+  }
+  function thumbnail(page, region) {
+    const before = tools.crop(page.canvas, region);
+    const after = tools.cleanMarks(before, autoClean);
+    const c = element('canvas');
+    const scale = Math.min(1, 240 / Math.max(after.width,after.height));
+    c.width = Math.max(1,Math.round(after.width * scale));
+    c.height = Math.max(1,Math.round(after.height * scale));
+    c.getContext('2d').drawImage(after,0,0,c.width,c.height);
+    release(before);
+    release(after);
+    return c;
+  }
+  function renderRegions() {
+    const page = current();
+    const cards = page.regions.map((region, i) => {
+      const box = element('div', null, 'region-card');
+      const details = button('候选 ' + (i+1), () => choose(region));
+      details.dataset.region = i;
+      const check = element('input');
+      check.type = 'checkbox';
+      check.disabled = region.saved;
+      check.checked = !!region.checked && !region.saved;
+      check.onchange = () => { region.checked = check.checked; updateBatch(); };
+      const label = element('label');
+      label.append(check, region.saved ? ' 已入库' : ' 确认为错题');
+      const strength = Number.isFinite(region.confidence) ? ' · 匹配强度 ' +
+        Math.round(Math.min(1,Math.max(0,region.confidence))*100) + '/100' : '';
+      box.append(details, thumbnail(page,region),
+        element('p', (region.reason || '检测到彩色批改') + strength), label);
+      return box;
+    });
+    for (const c of $('regionList').querySelectorAll('canvas')) release(c);
+    $('regionList').replaceChildren(...cards);
+    updateBatch();
+  }
+  function rotate(angle) {
+    const page = current();
+    if (!page || !discardOK()) return;
+    if (page.regions.some(r => r.checked && !r.saved) &&
+        !confirm('旋转后会重新找题，并重置本页勾选，继续吗？')) return;
+    run(async () => {
+      const from = page.canvas;
+      page.canvas = tools.rotate(from, angle);
+      const clockwise = ((angle % 360) + 360) % 360;
+      page.savedAreas = (page.savedAreas || []).map(r => clockwise === 90 ?
+        {x:from.height-r.y-r.h, y:r.x, w:r.h, h:r.w} : clockwise === 270 ?
+        {x:r.y, y:from.width-r.x-r.w, w:r.h, h:r.w} :
+        {x:from.width-r.x-r.w,y:from.height-r.y-r.h,w:r.w,h:r.h});
+      if (from !== page.canvas) release(from);
+      page.manualAngle = ((page.manualAngle ?? page.orientation?.angle ?? 0) + angle + 360) % 360;
+      delete page.manualGutter;
+      delete page.stack;
+      scan(page);
+      openPage(index);
+      return '已调整方向并重新找题';
+    });
   }
   function finish() {
     if (!confirm('结束本卷将清除未保存的选区和整卷预览，已入库的题目不受影响。继续吗？')) return;
     clearDraft();
-    for (const {canvas} of pages) canvas.width = canvas.height = 0;
+    for (const page of pages) { release(page.canvas); release(page.originalCanvas); }
     pages = [];
     index = 0;
-    for (const id of ['paperImg','pages','regions']) $(id).replaceChildren();
+    parts.forEach(p => { if (p.owned) release(p.canvas); });
+    parts = [];
+    for (const id of ['paperImg','pages','regions','regionList']) $(id).replaceChildren();
     $('start').hidden = false;
     $('workspace').hidden = true;
-    $('source').value = '';
+    $('source').value = sourceDefault = '';
     window.scrollTo(0,0);
   }
   function rectFields(r) {
     for (const id of ['x','y','w','h']) $(id).value = r[id];
   }
-  function mark(r) {
-    $('rect').hidden = !r;
-    if (!r) return;
-    const {width, height} = current().canvas;
-    Object.assign($('rect').style, {
-      left: r.x / width * 100 + '%', top: r.y / height * 100 + '%',
-      width: r.w / width * 100 + '%', height: r.h / height * 100 + '%'
-    });
+  let parts = [];
+  function renderPaper(page) {
+    for (const part of parts) if (part.owned) release(part.canvas);
+    const holder = $('paperImg'), src = page.canvas;
+    holder.replaceChildren();
+    parts = [];
+    const landscape = src.width > src.height * 1.13;
+    const stack = landscape && (page.stack ?? !!page.gutter);
+    $('stackWidth').hidden = !landscape;
+    $('stackWidth').textContent = stack ? '并排看原卷' : '竖排看左右栏';
+    $('dividerLabel').hidden = !stack;
+    $('divider').value = page.manualGutter ?? (page.gutter ? Math.round(page.gutter * 100 / src.width) : 50);
+    const split = page.manualGutter ? Math.round(src.width * page.manualGutter / 100) :
+      page.gutter ?? Math.round(src.width / 2);
+    const boundaries = stack ? [0,split,src.width] : [0,src.width];
+    for (let i = 1; i < boundaries.length; ++i) {
+      const x = boundaries[i-1], w = boundaries[i] - x;
+      const canvas = stack ? tools.crop(src,{x,y:0,w,h:src.height}) : src;
+      const panel = element('div',null,'paper-panel'), mask = element('div',null,'rect');
+      mask.hidden = true;
+      if (stack) holder.append(element('strong', i === 1 ? '左栏' : '右栏', 'paper-title'));
+      panel.append(canvas,mask);
+      holder.append(panel);
+      parts.push({canvas, mask, x, w, owned:stack});
+    }
+    mark(draft?.rect);
   }
-  function choose(r) {
-    if (r.w < 4 || r.h < 4 || r.x < 0 || r.y < 0 ||
-        r.x + r.w > current().canvas.width || r.y + r.h > current().canvas.height ||
-        ![r.x,r.y,r.w,r.h].every(Number.isInteger)) {
+  function mark(r) {
+    for (const {mask,x,w,canvas} of parts) {
+      const left = r && Math.max(x,r.x), right = r && Math.min(x+w,r.x+r.w);
+      mask.hidden = !r || !(right > left);
+      if (mask.hidden) continue;
+      Object.assign(mask.style, {
+        left: (left-x) / w * 100 + '%', width: (right-left) / w * 100 + '%',
+        top: r.y / canvas.height * 100 + '%', height: r.h / canvas.height * 100 + '%'
+      });
+    }
+  }
+  function validRect(r) {
+    return [r.x,r.y,r.w,r.h].every(Number.isInteger) && r.w >= 4 && r.h >= 4 && r.x >= 0 && r.y >= 0 &&
+      r.x+r.w <= current().canvas.width && r.y+r.h <= current().canvas.height;
+  }
+  function adjust() {
+    const r = Object.fromEntries(['x','y','w','h'].map(id => [id,$(id).valueAsNumber]));
+    const candidate = current().regions.find(region => draft?.rect === region && !region.saved);
+    if (!candidate || !validRect(r)) return choose(r);
+    if (!discardOK()) return;
+    clearDraft();
+    Object.assign(candidate, r);
+    renderRegions();
+    choose(candidate);
+  }
+  function choose(r, reveal = true) {
+    if (!validRect(r)) {
       mark(draft?.rect);
       return warn('请在原图内框选题目，宽高至少 4 像素。');
     }
@@ -226,16 +372,16 @@
     notify('');
     $('pageNumber').value = index + 1;
     const src = tools.crop(current().canvas, r);
-    startDraft(src, src, r);
-    if (matchMedia('(max-width: 790px)').matches) $('editor').scrollIntoView();
+    startDraft(src, src, r, true);
+    if (reveal && matchMedia('(max-width: 790px)').matches) $('editor').scrollIntoView();
   }
-  function startDraft(original, base, rect) {
+  function startDraft(original, base, rect, automatic = false) {
     draft = {original, base, initial:base, rect, strokes: [], working: null};
     dirty = false;
     $('draft').hidden = false;
     $('tip').hidden = true;
-    $('red').checked = $('blue').checked = false;
-    for (const id of ['red','blue','revert','erase','ocr']) $(id).disabled = !base;
+    for (const id of Object.keys(autoClean)) $(id).checked = automatic;
+    for (const id of ['red','blue','pencil','revert','compare','erase','ocr','ocrMode']) $(id).disabled = !base;
     setEraser(false);
     paint();
   }
@@ -243,9 +389,17 @@
     $('undo').disabled = !draft.strokes.length;
     if (!draft.base) return $('preview').replaceChildren();
     if (draft.working) draft.working.width = draft.working.height = 0;
-    const clean = tools.cleanMarks(draft.base, {red:$('red').checked, blue:$('blue').checked});
+    const clean = tools.cleanMarks(draft.base, cleanup());
     draft.working = tools.erase(clean, draft.strokes);
-    $('preview').replaceChildren(draft.working);
+    setCompare(false);
+  }
+  function setCompare(on) {
+    const canvas = on ? draft.original : draft.working;
+    if (on) setEraser(false);
+    $('preview').replaceChildren(canvas);
+    $('compare').textContent = on ? '返回清理结果' : '对照原图';
+    $('compare').setAttribute('aria-pressed',on);
+    $('compareTip').hidden = !on;
   }
   function setEraser(on) {
     $('preview').classList.toggle('erasing', on);
@@ -257,16 +411,18 @@
   // not screen pixels: the same gesture works on a scaled photo and on a phone.
   function drawOn(id, getCanvas, start, move, end, cancel) {
     const target = $(id);
-    let pointer, canvas;
+    let pointer, canvas, offset;
     const point = e => {
       const r = canvas.getBoundingClientRect();
       const coord = (value, size, max) => Math.max(0, Math.min(max, Math.round(value / size * max)));
-      return {x:coord(e.clientX-r.left, r.width, canvas.width), y:coord(e.clientY-r.top, r.height, canvas.height)};
+      return {x:offset + coord(e.clientX-r.left, r.width, canvas.width), y:coord(e.clientY-r.top, r.height, canvas.height)};
     };
     target.onpointerdown = e => {
       if (busy || pointer != null || !e.isPrimary || e.button !== 0) return;
-      canvas = getCanvas();
-      if (!canvas) return;
+      const part = getCanvas(e);
+      if (!part) return;
+      canvas = part.canvas ?? part;
+      offset = part.x ?? 0;
       pointer = e.pointerId;
       target.setPointerCapture(pointer);
       start(point(e));
@@ -286,7 +442,7 @@
   let first, stroke;
   const range = p => ({x: Math.min(first.x,p.x), y: Math.min(first.y,p.y),
     w: Math.abs(first.x-p.x), h: Math.abs(first.y-p.y)});
-  drawOn('stage', () => current()?.canvas, p => { first = p; }, p => mark(range(p)),
+  drawOn('stage', e => parts.find(part => part.canvas === e.target), p => { first = p; }, p => mark(range(p)),
     p => choose(range(p)), () => mark(draft?.rect));
   const addInk = point => {
     stroke.points.push(point);
@@ -319,11 +475,11 @@
       return c;
     } finally { URL.revokeObjectURL(url); }
   }
-  async function save() {
+  async function saveDraft() {
     if (!draft) return;
     const pageNumber = $('pageNumber').valueAsNumber;
     if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 9999) throw Error('页码应为 1 至 9999 的整数。');
-    const unchanged = !draft.strokes.length && !$('red').checked && !$('blue').checked;
+    const unchanged = !draft.strokes.length && !Object.values(cleanup()).some(Boolean);
     const original = edit?.row.original || edit?.row.image || (draft.original && await toBlob(draft.original));
     const record = {
       pageNumber, tags: $('tags').value.split(/[,，、\s]+/).filter(Boolean),
@@ -332,20 +488,73 @@
     };
     for (const key of ['source','questionNumber','text','answer']) record[key] = $(key).value.trim();
     if (edit) record.id = edit.row.id;
-    const saved = await db.save(record);
+    addRow(await db.save(record));
+  }
+  function addRow(saved) {
     rows = [saved, ...rows.filter(r => r.id !== saved.id)].sort((a,b) => b.createdAt-a.createdAt);
+  }
+  function markSaved(page, rect) {
+    (page.savedAreas ??= []).push(rect);
+    page.saved = (page.saved || 0) + 1;
+    for (const region of page.regions) {
+      if (nearlySame(region,rect)) { region.saved = true; region.checked = false; }
+    }
+  }
+  function updateBank() {
     counts();
     filterOptions();
+  }
+  async function save() {
+    if (!draft) return;
+    await saveDraft();
+    updateBank();
     if (edit) {
       closeEdit();
-      show('bank');
+      show('bank', true);
       return '已保存修改';
     }
-    current().saved = (current().saved || 0) + 1;
+    markSaved(current(),draft.rect);
     clearDraft();
+    renderRegions();
     pageButtons();
     if (matchMedia('(max-width: 790px)').matches) $('finder').scrollIntoView();
     return '已存入错题库，可继续框选下一题';
+  }
+  async function saveChecked() {
+    const queue = selected(), source = $('source').value.trim();
+    // Active edits should not be lost or silently replaced by automatic output.
+    const focused = queue.find(({page,region}) => page === current() && draft?.rect === region);
+    if (focused) { queue.splice(queue.indexOf(focused),1); queue.unshift(focused); }
+    let saved = 0;
+    try {
+      for (const {page,n,region} of queue) {
+        if (region.saved) continue;
+        progress('正在存入第 ' + (saved+1) + ' 道错题…');
+        if (region === focused?.region) {
+          await saveDraft();
+          clearDraft();
+        } else {
+          const original = tools.crop(page.canvas,region);
+          let clean;
+          try {
+            clean = tools.cleanMarks(original,autoClean);
+            addRow(await db.save({
+              source: source && source !== sourceDefault ? source : sourceName(page.name),
+              pageNumber: n+1, original: await toBlob(original), image: await toBlob(clean)
+            }));
+          } finally { release(original); release(clean); }
+        }
+        markSaved(page,region);
+        saved++;
+      }
+      return '已入库 ' + saved + ' 道错题';
+    } catch (error) {
+      throw Error((saved ? '已入库 ' + saved + ' 道，其余仍可重试。' : '') + error.message);
+    } finally {
+      updateBank();
+      pageButtons();
+      renderRegions();
+    }
   }
   function beginEdit(row) {
     if (draft && !confirm('编辑会替换当前未保存的选区，是否继续？')) return;
@@ -354,7 +563,7 @@
       const original = row.original ? await decode(row.original) : base;
       edit = {row, source:$('source').value};
       clearDraft();
-      show('intake');
+      show('intake', true);
       $('start').hidden = $('finder').hidden = $('addPages').hidden = true;
       $('workspace').hidden = $('cancelEdit').hidden = false;
       $('editTitle').textContent = '编辑错题';
@@ -561,23 +770,46 @@
     load(e.dataTransfer.files);
   };
   $('finish').onclick = finish;
-  $('apply').onclick = () => choose(Object.fromEntries(['x','y','w','h'].map(id => [id,$(id).valueAsNumber])));
-  $('editor').oninput = e => { if (draft && e.target.id !== 'brush') dirty = true; };
-  $('red').onchange = $('blue').onchange = paint;
-  $('erase').onclick = () => setEraser($('erase').getAttribute('aria-pressed') !== 'true');
+  $('apply').onclick = adjust;
+  $('editor').oninput = e => { if (draft && !['brush','ocrMode'].includes(e.target.id)) dirty = true; };
+  $('red').onchange = $('blue').onchange = $('pencil').onchange = paint;
+  $('rotateLeft').onclick = () => rotate(-90);
+  $('rotateRight').onclick = () => rotate(90);
+  $('resetOrientation').onclick = () => rotate(-(current().manualAngle ?? current().orientation?.angle ?? 0));
+  $('stackWidth').onclick = () => {
+    current().stack = !(current().stack ?? !!current().gutter);
+    renderPaper(current());
+  };
+  $('divider').onchange = () => {
+    current().manualGutter = $('divider').valueAsNumber;
+    renderPaper(current());
+  };
+  $('selectPage').onclick = () => {
+    const active = current().regions.filter(stronger);
+    const check = !active.every(r => r.checked);
+    active.forEach(r => { r.checked = check; });
+    renderRegions();
+  };
+  $('batchAdd').onclick = () => run(saveChecked);
+  $('compare').onclick = () => setCompare($('compare').getAttribute('aria-pressed') !== 'true');
+  $('erase').onclick = () => {
+    const on = $('erase').getAttribute('aria-pressed') !== 'true';
+    if (on) setCompare(false);
+    setEraser(on);
+  };
   $('undo').onclick = () => { draft.strokes.pop(); paint(); };
   $('revert').onclick = () => {
     draft.base = draft.original;
     draft.strokes = [];
     dirty = true;
-    $('red').checked = $('blue').checked = false;
+    for (const id of Object.keys(autoClean)) $(id).checked = false;
     setEraser(false);
     paint();
   };
   $('ocr').onclick = () => {
     if ($('text').value && !confirm('用识别结果替换已有题目文字？')) return;
     run(async () => {
-      const text = await tools.recognize(draft.working, progress);
+      const text = await tools.recognize(draft.working, progress, {mode:$('ocrMode').value});
       if (!text.trim()) throw Error('未识别出文字，请手动录入或直接保留题图。');
       if (text.length > 20000) throw Error('识别文字过长，请缩小选区后重试。');
       $('text').value = text;
