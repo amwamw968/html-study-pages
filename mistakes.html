@@ -46,10 +46,12 @@
             <path d="M24 7V27M14 17H34M164 20L174 10M169 31H185"/>
           </svg>
           <h2>从一份试卷开始</h2>
-          <p>选择整卷 PDF 或多张照片，也可以逐页拍照。<br>每卷最多 16 页，单个文件不超过 30 MB。</p>
+          <p>选择整卷 PDF 或多张照片，支持逐页拍照、摄像头取景或 Ctrl+V 粘贴截图；也可直接手动录入公式题。<br>每卷最多 16 页，单个文件不超过 30 MB。</p>
           <div class="line center">
             <button class="primary large" data-pick="files" id="upload">＋ 选择试卷</button>
             <button class="large" data-pick="photo" id="camera">拍照录入</button>
+            <button class="large" id="liveCamera" hidden>摄像头拍照</button>
+            <button class="large" id="manualNew">＋ 手动录题 / 公式</button>
           </div>
         </div>
         <aside class="box qr" id="qrBox">
@@ -65,6 +67,7 @@
           <div class="line">
             <button data-pick="files">＋ 追加试卷</button>
             <button data-pick="photo">拍下一页</button>
+            <button id="liveCameraMore" hidden>摄像头拍页</button>
             <button id="finish">结束本卷</button>
           </div>
         </div>
@@ -99,8 +102,11 @@
               <div id="paperImg"></div>
             </div>
             <div class="candidates" id="candidates" hidden>
-              <h2>② 判定并入库</h2>
-              <p>批改痕迹只供参考。逐题标为错题、非错题或待确认；只有勾选的已确认错题才可批量入库。</p>
+              <div class="line spread">
+                <h2>② 判定并入库</h2>
+                <label class="line"><input type="checkbox" id="onlySuspected"> 仅看疑似错题 <span id="suspectedCount"></span></label>
+              </div>
+              <p>已根据红笔批改痕迹标出疑似错题（仍请人工核对）。逐题标为错题、非错题或待确认；只有勾选的已确认错题才可批量入库。</p>
               <div id="regionList" aria-label="本页题框"></div>
               <div class="line spread">
                 <button id="selectPage">勾选本页已确认错题</button>
@@ -128,36 +134,48 @@
             <label>试卷来源<input id="source" maxlength="240" placeholder="例如：六年级数学期中卷"></label>
             <p id="tip">框选后在这里清理笔迹。确认后会保存选区原图和清理后的题图，请避开姓名等隐私信息。</p>
             <div id="draft" hidden>
-              <div class="line edits">
-                <label><input id="red" type="checkbox"> 去红笔</label>
-                <label><input id="blue" type="checkbox"> 去蓝笔</label>
-                <label><input id="pencil" type="checkbox"> 去浅灰手写</label>
-                <button id="compare" aria-pressed="false">对照原图</button>
-                <button id="revert">还原原图</button>
+              <div id="imageTools">
+                <div class="line edits">
+                  <label><input id="red" type="checkbox"> 去红笔</label>
+                  <label><input id="blue" type="checkbox"> 去蓝笔</label>
+                  <label><input id="pencil" type="checkbox"> 去手写笔迹</label>
+                  <label><input id="whiten" type="checkbox"> 去底灰增白</label>
+                  <label class="line">强度<input type="range" min="20" max="100" value="60" id="cleanStrength"></label>
+                  <button id="compare" aria-pressed="false">对照原图</button>
+                  <button id="revert">还原原图</button>
+                </div>
+                <p class="cleanup-warning">自动去手写会分离红蓝批改与手写演算并保留印刷题干与横线；对照原图后可调强度或开关选项，再用下方手动工具精修。</p>
+                <div class="line manual-tools">
+                  <button id="erase" aria-pressed="false">画笔擦除</button>
+                  <button id="boxErase" aria-pressed="false">框选擦除</button>
+                  <button id="restoreBrush" aria-pressed="false">局部恢复</button>
+                  <label class="line">笔刷<input type="range" min="3" max="52" value="16" id="brush"></label>
+                  <button id="undo" disabled>撤销</button>
+                  <button id="redo" disabled>重做</button>
+                </div>
+                <div id="preview"></div>
+                <p id="compareTip" hidden>当前仅显示原图以便对照；保存仍以去手写清理结果为准（同时保留原图备份）。</p>
+              </div>
+              <div id="manualPhotoRow" class="line" hidden>
+                <input hidden type="file" id="singlePhoto" accept="image/*">
+                <button type="button" data-pick="singlePhoto">＋ 可选：附带单题原图</button>
+                <span class="formula-note">不传图也可直接保存纯文字 / 公式题到错题库。</span>
               </div>
               <label id="verdictLabel">错题判定<select id="verdict"><option value="pending">待确认</option><option value="wrong">错题</option><option value="correct">非错题</option></select></label>
-              <p class="cleanup-warning">红字、蓝字和彩色图形可能一起被清掉。请对照原图，必要时关闭相应颜色。黑笔与印刷重叠时，先保留原图，再手动调整。</p>
-              <div class="line">
-                <button id="erase" aria-pressed="false">手动擦除</button>
-                <label class="line">笔刷<input type="range" min="3" max="52" value="16" id="brush"></label>
-                <button id="undo" disabled>撤销</button>
-              </div>
-              <div id="preview"></div>
-              <p id="compareTip" hidden>当前仅显示原图以便对照；保存仍以清理结果为准。</p>
               <div class="line pair">
                 <label>页码<input type="number" id="pageNumber" min="1" max="9999" value="1"></label>
                 <label>原题号<input id="questionNumber" maxlength="64" placeholder="如 12（2）"></label>
               </div>
               <label>标签<input id="tags" placeholder="例如：分数，计算失误（逗号分隔）" maxlength="2080"></label>
               <div class="line spread">
-                <label for="text">题目文字（选填）</label>
-                <div class="line">
+                <label for="text">题目文字 / 公式（选填）</label>
+                <div class="line" id="ocrControls">
                   <label for="ocrMode" class="sr-only">识别版式</label>
                   <select id="ocrMode"><option value="question">单题（默认）</option><option value="line">单行文字</option><option value="math">单行算式</option><option value="auto">多栏或整页</option></select>
                   <button id="ocr">识别题目文字</button>
                 </div>
               </div>
-              <div class="line">
+              <div class="line" id="ocrBoxRow">
                 <button id="ocrBox" aria-pressed="false">框选要识别的一行</button>
                 <button id="ocrReset" hidden>清除识别框</button>
               </div>
@@ -166,11 +184,29 @@
                 <strong id="ocrReviewTitle">识别草稿（尚未入库）</strong>
                 <p id="ocrReviewNote" role="status"></p>
                 <label>和题图核对后，可在这里改<textarea id="ocrCandidate" rows="3" maxlength="20000"></textarea></label>
-                <div class="line"><button id="ocrAccept">确认采用</button><button id="ocrDiscard">丢弃草稿</button></div>
+                <div class="line"><button id="ocrAccept">确认采用</button><button id="ocrToFormula" type="button">转为公式格式</button><button id="ocrDiscard">丢弃草稿</button></div>
               </section>
-              <textarea id="text" rows="3" maxlength="20000" placeholder="含数学公式、分数、图形时以题图为准。识别结果请校对。"></textarea>
-              <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000"></textarea></label>
-              <p class="formula-note">公式可输入 <code>$x^2$</code> 或 <code>$$\frac{1}{2}$$</code>。OCR 不是可靠的公式转写，图形和复杂公式建议保留题图。</p>
+              <div id="formulaBar" class="line formula-bar" aria-label="常用公式快捷输入">
+                <span>公式快捷栏：</span>
+                <button type="button" data-tex="\frac{a}{b}" data-sel="6,7">分数</button>
+                <button type="button" data-tex="x^{2}" data-sel="3,4">乘方 x²</button>
+                <button type="button" data-tex="a_{n}" data-sel="3,4">下标 aₙ</button>
+                <button type="button" data-tex="A_{n}^{m}" data-sel="3,4">排列 Aₙᵐ</button>
+                <button type="button" data-tex="C_{n}^{m}" data-sel="3,4">组合 Cₙᵐ</button>
+                <button type="button" data-tex="\sqrt{x}" data-sel="6,7">根号 √</button>
+                <button type="button" data-tex="\times">×</button>
+                <button type="button" data-tex="\div">÷</button>
+                <button type="button" data-tex="\cdots">…</button>
+                <button type="button" data-tex="\underline{\quad}">填空线</button>
+                <button type="button" data-tex="\le">≤</button>
+                <button type="button" data-tex="\ge">≥</button>
+                <button type="button" data-tex="\ne">≠</button>
+                <button type="button" data-wrap="inline">行内 $…$</button>
+                <button type="button" data-wrap="display">独立 $$…$$</button>
+              </div>
+              <textarea id="text" rows="3" maxlength="20000" placeholder="可输入文字与 LaTeX 公式（如 $x^2 + 1 =$、$\frac{2}{3}$），含图形时会自动保留去手写原题图。"></textarea>
+              <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000" placeholder="支持 LaTeX 公式，例如 $$\frac{1}{2}+\frac{1}{3}=\frac{5}{6}$$"></textarea></label>
+              <p class="formula-note">点击上方公式快捷栏即可在光标处插入常用数学符号与模板（同时支持题干与答案）。组卷打印时可按需选择「去手写题图」或「公式排版文字」。</p>
               <button id="mathPreview" aria-expanded="false">预览题干与答案公式</button>
               <div hidden id="mathSample" class="formula-preview" aria-live="polite"></div>
               <button id="save" class="primary large">确认错题并入库</button>
@@ -187,6 +223,7 @@
       <div class="line spread">
         <h2>我的错题</h2>
         <div class="line">
+          <button id="bankManualNew" class="primary">＋ 手动录题 / 公式</button>
           <button id="export">导出全部备份</button>
           <button id="exportSome">导出已选</button>
           <button data-pick="restore">导入备份</button>
@@ -236,6 +273,27 @@
       <div id="sheet"></div>
     </section>
   </main>
+  <dialog id="camDialog" aria-labelledby="camTitle">
+    <div class="line spread">
+      <h2 id="camTitle">摄像头拍照录入</h2>
+      <button type="button" id="camClose">关闭</button>
+    </div>
+    <p id="camHint">请将试卷铺平、光线充足并尽量充满取景框。</p>
+    <div class="cam-stage">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <img id="camShot" alt="已拍摄的试卷预览" hidden>
+      <div class="cam-guides" aria-hidden="true"></div>
+    </div>
+    <div class="line spread cam-actions">
+      <button type="button" id="camFallback" data-pick="photo">改用系统相机 / 选文件</button>
+      <div class="line">
+        <button type="button" id="camRetake" hidden>重拍</button>
+        <button type="button" id="camSnap" class="primary">拍照</button>
+        <button type="button" id="camNext" hidden>使用并继续拍</button>
+        <button type="button" id="camUse" class="primary" hidden>使用此页</button>
+      </div>
+    </div>
+  </dialog>
   <div id="status" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

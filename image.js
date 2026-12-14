@@ -62,21 +62,76 @@
     return groups;
   }
 
+  function localPaperBg(d, w, h, cell = 32) {
+    const cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
+    const bgR = new Uint8Array(cols * rows);
+    const bgG = new Uint8Array(cols * rows);
+    const bgB = new Uint8Array(cols * rows);
+    const bgL = new Uint8Array(cols * rows);
+    const step = cell >= 24 ? 3 : 2;
+    for (let by = 0; by < rows; by++) {
+      const yEnd = Math.min(h, (by + 1) * cell);
+      for (let bx = 0; bx < cols; bx++) {
+        const xEnd = Math.min(w, (bx + 1) * cell);
+        const rs = [], gs = [], bs = [];
+        for (let y = by * cell; y < yEnd; y += step) {
+          for (let x = bx * cell; x < xEnd; x += step) {
+            const j = (y * w + x) * 4;
+            rs.push(d[j]); gs.push(d[j + 1]); bs.push(d[j + 2]);
+          }
+        }
+        rs.sort((a, b) => a - b); gs.sort((a, b) => a - b); bs.sort((a, b) => a - b);
+        const idx = Math.floor(rs.length * 0.82);
+        const ti = by * cols + bx;
+        bgR[ti] = rs[idx] ?? 255;
+        bgG[ti] = gs[idx] ?? 255;
+        bgB[ti] = bs[idx] ?? 255;
+        bgL[ti] = luma(bgR[ti], bgG[ti], bgB[ti]);
+      }
+    }
+    const at = (x, y) => {
+      const gx = clamp((x + 0.5) / cell - 0.5, 0, cols - 1);
+      const gy = clamp((y + 0.5) / cell - 0.5, 0, rows - 1);
+      const l = Math.floor(gx), t = Math.floor(gy);
+      const r = Math.min(l + 1, cols - 1), b = Math.min(t + 1, rows - 1);
+      const u = gx - l, v = gy - t;
+      const i00 = t * cols + l, i10 = t * cols + r, i01 = b * cols + l, i11 = b * cols + r;
+      const w00 = (1 - u) * (1 - v), w10 = u * (1 - v), w01 = (1 - u) * v, w11 = u * v;
+      const rr = bgR[i00] * w00 + bgR[i10] * w10 + bgR[i01] * w01 + bgR[i11] * w11;
+      const gg = bgG[i00] * w00 + bgG[i10] * w10 + bgG[i01] * w01 + bgG[i11] * w11;
+      const bb = bgB[i00] * w00 + bgB[i10] * w10 + bgB[i01] * w01 + bgB[i11] * w11;
+      return [rr, gg, bb, luma(rr, gg, bb)];
+    };
+    return { cell, cols, rows, bgR, bgG, bgB, bgL, at };
+  }
+
   function detectOrientation(canvas) {
     const {w,h,d} = sample(canvas, 620), mask = new Uint8Array(w*h);
-    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
+    // Symmetric ±3 local background check so horizontal and vertical axes are strictly invariant.
+    for (let y=3;y<h-3;y++) for (let x=3;x<w-3;x++) {
       const i=y*w+x, j=i*4;
       const l=luma(d[j],d[j+1],d[j+2]);
-      const k=(Math.min(w-1,x+3)+y*w)*4, m=((y+1)*w+x)*4;
-      const n=(Math.max(0,x-3)+y*w)*4, o=((y-1)*w+x)*4;
+      const k=(x+3+y*w)*4, m=((y+3)*w+x)*4;
+      const n=(x-3+y*w)*4, o=((y-3)*w+x)*4;
       const local=Math.max(luma(d[k],d[k+1],d[k+2]),luma(d[m],d[m+1],d[m+2]),
         luma(d[n],d[n+1],d[n+2]),luma(d[o],d[o+1],d[o+2]));
-      if (l<195 && local-l>24 && Math.max(d[j],d[j+1],d[j+2])-Math.min(d[j],d[j+1],d[j+2])<70) mask[i]=1;
+      if (local>95 && l<195 && local-l>24 && Math.max(d[j],d[j+1],d[j+2])-Math.min(d[j],d[j+1],d[j+2])<70) mask[i]=1;
+    }
+    function support(values, span) {
+      let best=0;
+      for(const p of values) if(p<=span*.44) best=Math.max(best,
+        values.filter(v=>Math.abs(p-v)<Math.max(4,span*.024)).length);
+      return best;
     }
     function axis(vertical) {
       const ww = vertical ? h : w, hh = vertical ? w : h;
       const total = new Int32Array(hh);
       const left = new Int32Array(hh).fill(ww), right = new Int32Array(hh).fill(-1);
+      const mid = Math.floor(ww / 2);
+      const padH = Math.max(4, Math.floor(mid * .05));
+      const hL0 = new Int32Array(hh).fill(mid), hR0 = new Int32Array(hh).fill(-1);
+      const hL1 = new Int32Array(hh).fill(ww), hR1 = new Int32Array(hh).fill(mid - 1);
+      const hP0 = new Int32Array(hh), hP1 = new Int32Array(hh);
       const scores=[];
       for(let k=1;k<=4;k++){
         const xs=Math.floor(ww*(.03+(k-1)*.235)), xe=Math.floor(ww*(.03+k*.235));
@@ -85,6 +140,8 @@
           if(!mask[vertical?x*w+w-1-y:y*w+x]) continue;
           p[y]++;total[y]++;
           if(x<left[y])left[y]=x;if(x>right[y])right[y]=x;
+          if(x>=padH && x<mid-padH){ hP0[y]++; if(x<hL0[y])hL0[y]=x; if(x>hR0[y])hR0[y]=x; }
+          else if(x>=mid+padH && x<ww-padH){ hP1[y]++; if(x<hL1[y])hL1[y]=x; if(x>hR1[y])hR1[y]=x; }
         }
         const sum=p.reduce((a,b)=>a+b,0);
         if(sum<150)continue;
@@ -101,27 +158,95 @@
           for(let y=b.start;y<=b.end;y++){l=Math.min(l,left[y]);r=Math.max(r,right[y]);}
           return {l,r};
         }).filter(a=>a.r-a.l>ww*.21);
-      // Left-aligned printed rows tend to begin at the same margin and end ragged.
-      function support(values) {
-        let best=0;
-        for(const p of values) if(p<=ww*.28) best=Math.max(best,
-          values.filter(v=>Math.abs(p-v)<Math.max(4,ww*.02)).length);
-        return best;
+      const fullMargin = support(lines.map(a=>a.l), ww) - support(lines.map(a=>ww-1-a.r), ww);
+      // Also measure per-column margins (relative to each column's own text bounds, immune to wide desk margins)
+      // and cross-gutter top-vs-bottom header cue for two-column sideways photos.
+      let halfCount = 0, halfMargin = 0;
+      if (ww >= hh * 1.05) {
+        const colProj = new Uint32Array(ww);
+        for (let y = Math.floor(hh * .14); y < hh * .92; y++) {
+          for (let x = Math.floor(ww * .04); x < ww * .96; x++) {
+            if (mask[vertical ? x * w + w - 1 - y : y * w + x]) colProj[x]++;
+          }
+        }
+        const low = Array.from(colProj, (v, x) => +(x > ww * .38 && x < ww * .62 && v < hh * .025));
+        const cuts = bands(low, 0, 1).filter(b => b.end - b.start >= ww * .018);
+        let splitX = mid;
+        if (cuts.length) {
+          cuts.sort((a, b) => b.end - b.start - (a.end - a.start));
+          splitX = Math.round((cuts[0].start + cuts[0].end) / 2);
+          // Check cross-gutter header rows in top 20% vs bottom 20% (titles sit at the top of upright papers).
+          let topBridge = 0, botBridge = 0;
+          const bL = Math.max(2, splitX - Math.round(ww * .04)), bR = Math.min(ww - 2, splitX + Math.round(ww * .04));
+          for (let y = Math.floor(hh * .03); y < Math.floor(hh * .21); y++) {
+            let hit = 0; for (let x = bL; x <= bR; x++) if (mask[vertical ? x * w + w - 1 - y : y * w + x]) hit++;
+            if (hit >= 2) topBridge++;
+          }
+          for (let y = Math.floor(hh * .79); y < Math.floor(hh * .97); y++) {
+            let hit = 0; for (let x = bL; x <= bR; x++) if (mask[vertical ? x * w + w - 1 - y : y * w + x]) hit++;
+            if (hit >= 2) botBridge++;
+          }
+          if (topBridge >= 4 && topBridge >= botBridge * 1.75) halfMargin += 4;
+          else if (botBridge >= 4 && botBridge >= topBridge * 1.75) halfMargin -= 4;
+        }
+        for (const [xa, xb] of [[0, splitX], [splitX, ww]]) {
+          const span = xb - xa;
+          const xStart = xa === 0 ? Math.floor(span * .05) : xa + 2;
+          const xEnd = xb === ww ? ww - Math.floor(span * .05) : xb - 2;
+          const hp = new Int32Array(hh);
+          const hl = new Int32Array(hh).fill(xb), hr = new Int32Array(hh).fill(xa - 1);
+          for (let y = Math.floor(hh * .16); y < hh * .95; y++) {
+            for (let x = xStart; x < xEnd; x++) {
+              if (!mask[vertical ? x * w + w - 1 - y : y * w + x]) continue;
+              hp[y]++;
+              if (x < hl[y]) hl[y] = x;
+              if (x > hr[y]) hr[y] = x;
+            }
+          }
+          const hlines = bands(hp, Math.max(2, span * .02), 1)
+            .filter(b => b.end - b.start + 1 >= 3 && b.end - b.start + 1 < hh * .08)
+            .map(b => {
+              let l = xb, r = xa - 1;
+              for (let y = b.start; y <= b.end; y++) { if (hl[y] < l) l = hl[y]; if (hr[y] > r) r = hr[y]; }
+              return { l, r, w: r - l };
+            }).filter(a => a.w > span * .18);
+          halfCount += hlines.length;
+          if (hlines.length >= 2) {
+            const ls = hlines.map(a => a.l).sort((p, q) => p - q);
+            const rs = hlines.map(a => a.r).sort((p, q) => p - q);
+            const colL = ls[Math.floor(ls.length * .15)], colR = rs[Math.floor(rs.length * .85)];
+            const colW = Math.max(20, colR - colL);
+            const relL = hlines.map(a => Math.max(0, a.l - colL));
+            const relR = hlines.map(a => Math.max(0, colR - a.r));
+            halfMargin += support(relL, colW) - support(relR, colW);
+            for (let i = 0; i < hlines.length; i++) {
+              if (relL[i] <= colW * .25 && relR[i] >= colW * .35) halfMargin++;
+              else if (relR[i] <= colW * .25 && relL[i] >= colW * .35) halfMargin--;
+            }
+          }
+        }
       }
-      return {score:scores.reduce((a,b)=>a+b,0)/Math.max(2,scores.length), count:lines.length,
-        margin:support(lines.map(a=>a.l))-support(lines.map(a=>ww-1-a.r))};
+      const effectiveCount = Math.max(lines.length, halfCount);
+      const effectiveMargin = lines.length >= halfCount ? fullMargin : halfMargin;
+      return {
+        score: scores.reduce((a,b)=>a+b,0)/Math.max(2,scores.length),
+        count: lines.length,
+        margin: fullMargin,
+        effectiveCount,
+        effectiveMargin
+      };
     }
     const H=axis(false),V=axis(true);
-    const sideways=(w>h*1.06 || h>w*1.26) && V.score>H.score*1.48 && V.score>.50 && V.count>=(w>h?4:8);
-    if(sideways && Math.abs(V.margin)>=Math.max(2,V.count*.24)) {
-      return {angle:V.margin>0?270:90,confidence:.8,reason:'正文行方向与对齐边缘一致，转正后请核对',applied:true};
+    const sideways=(w>h*1.06 || h>w*1.26) && V.score>H.score*1.38 && V.score>.46 && V.effectiveCount>=(w>h?4:7);
+    if(sideways && Math.abs(V.effectiveMargin)>=Math.max(2,Math.round(V.effectiveCount*.14))) {
+      return {angle:V.effectiveMargin>0?270:90,confidence:.82,reason:'正文行方向与对齐边缘一致，转正后请核对',applied:true};
     }
     if(!sideways && H.score>V.score*1.7 && H.count>=5 && H.margin<=-Math.max(4,H.count*.55)) {
       return {angle:180,confidence:.76,reason:'判断文字可能倒置，根据印刷正文边缘转正，请核对',applied:true};
     }
     const uncertain=sideways || V.score>H.score*1.22;
-    return {angle:0,confidence:uncertain?.35:(H.count>=3?.73:.28),
-      reason:uncertain?'似乎横拍但无法确认朝向，请手动旋转':(H.count>=3?'保留原方向（横版试卷不强制竖排）':'正文线索不足，保留原方向'),applied:false};
+    return {angle:0,confidence:uncertain?.35:(H.effectiveCount>=3?.73:.28),
+      reason:uncertain?'似乎横拍但无法确认朝向，请手动旋转':(H.effectiveCount>=3?'保留原方向（横版试卷不强制竖排）':'正文线索不足，保留原方向'),applied:false};
   }
 
   function preparePage(canvas, name, pageNumber, orient) {
@@ -184,18 +309,85 @@
     return pages;
   }
 
-  // Mutates the working copy only. Single taps paint dots, drags paint round strokes.
-  function erase(canvas, strokes) {
+  // Mutates the working copy only. Supports round brush erase, rectangle erase, and restore-from-original brush.
+  function samplePaperColor(canvas, cx, cy, fallback = '#fff') {
+    const { width: w, height: h } = canvas;
+    const rad = Math.max(12, Math.min(36, Math.round(Math.min(w, h) * 0.06)));
+    const x0 = clamp(Math.floor(cx - rad), 0, Math.max(0, w - 1));
+    const y0 = clamp(Math.floor(cy - rad), 0, Math.max(0, h - 1));
+    const x1 = clamp(Math.ceil(cx + rad), x0 + 1, w);
+    const y1 = clamp(Math.ceil(cy + rad), y0 + 1, h);
+    const data = canvas.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    const rs = [], gs = [], bs = [];
+    for (let i = 0; i < data.length; i += 16) {
+      rs.push(data[i]); gs.push(data[i + 1]); bs.push(data[i + 2]);
+    }
+    if (!rs.length) return fallback;
+    rs.sort((a, b) => a - b); gs.sort((a, b) => a - b); bs.sort((a, b) => a - b);
+    const idx = Math.floor(rs.length * 0.84);
+    const r = rs[idx], g = gs[idx], b = bs[idx];
+    if (luma(r, g, b) >= 242) return '#fff';
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  function erase(canvas, strokes, options = {}) {
     const ctx = canvas.getContext('2d');
+    const original = options.original || null;
+    const matchPaper = !!options.matchPaper;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.strokeStyle = ctx.fillStyle = '#fff';
-    for (const { points, size = 24 } of strokes) {
+    for (const item of strokes) {
+      const mode = item.mode || 'brush';
+      if (mode === 'rect') {
+        const r = item.rect;
+        if (!r || !(r.w > 0 && r.h > 0)) continue;
+        const fill = item.color || (matchPaper ? samplePaperColor(canvas, r.x + r.w / 2, r.y + r.h / 2) : '#fff');
+        ctx.fillStyle = fill;
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        continue;
+      }
+      const { points = [], size = 24 } = item;
       if (!points.length || !(size > 0)) continue;
+      if (mode === 'restore' && original) {
+        let minX = canvas.width, minY = canvas.height, maxX = 0, maxY = 0;
+        for (const p of points) {
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+        }
+        const pad = Math.ceil(size / 2) + 2;
+        const bx = clamp(Math.floor(minX - pad), 0, canvas.width);
+        const by = clamp(Math.floor(minY - pad), 0, canvas.height);
+        const bw = clamp(Math.ceil(maxX + pad), 0, canvas.width) - bx;
+        const bh = clamp(Math.ceil(maxY + pad), 0, canvas.height) - by;
+        if (bw <= 0 || bh <= 0) continue;
+        const tmp = document.createElement('canvas');
+        tmp.width = bw; tmp.height = bh;
+        const tctx = tmp.getContext('2d');
+        tctx.lineCap = tctx.lineJoin = 'round';
+        tctx.strokeStyle = tctx.fillStyle = '#000';
+        tctx.lineWidth = size;
+        tctx.beginPath();
+        const start = points[0];
+        if (points.length === 1) {
+          tctx.arc(start.x - bx, start.y - by, size / 2, 0, 2 * Math.PI);
+          tctx.fill();
+        } else {
+          tctx.moveTo(start.x - bx, start.y - by);
+          for (const p of points) tctx.lineTo(p.x - bx, p.y - by);
+          tctx.stroke();
+        }
+        tctx.globalCompositeOperation = 'source-in';
+        tctx.drawImage(original, -bx, -by);
+        ctx.drawImage(tmp, bx, by);
+        tmp.width = tmp.height = 0;
+        continue;
+      }
+      const start = points[0];
+      const fill = item.color || (matchPaper ? samplePaperColor(canvas, start.x, start.y) : '#fff');
+      ctx.strokeStyle = ctx.fillStyle = fill;
       ctx.lineWidth = size;
       ctx.beginPath();
-      const start = points[0];
       if (points.length === 1) {
         ctx.arc(start.x, start.y, size / 2, 0, 2 * Math.PI);
         ctx.fill();
@@ -213,62 +405,434 @@
     return blue ? Math.min(b-r,b-g) : Math.min(r-g,r-b);
   }
 
-  // Preserve dark text. For graphite, remove only pale neutral ink in sparse
-  // areas not next to groups of dark strokes (a crude print-preservation rule).
-  function cleanMarks(source, {red=true,blue=true,pencil=false,strength=.5} = {}) {
+  // Automatic local de-handwriting:
+  // 1) Beer-Lambert local-background red/blue ink removal with anti-alias halo cleanup.
+  // 2) Connected-component print-vs-handwriting separation (removes oversized strokes,
+  //    handwritten working rows, and handwriting written above fill-in-the-blank underlines
+  //    while preserving crisp printed text, underlines, and solid graphics).
+  // 3) Optional paper background normalization & bleed-through suppression (whiten).
+  function cleanMarks(source, {red=true,blue=true,pencil=false,whiten=false,strength=.6} = {}) {
     const out=crop(source,{x:0,y:0,w:source.width,h:source.height});
-    if (!(red||blue||pencil)) return out;
+    if (!(red||blue||pencil||whiten)) return out;
     const {width:w,height:h}=out,ctx=out.getContext('2d');
     const image=ctx.getImageData(0,0,w,h), d=image.data;
-    const s=clamp(Number(strength)||0,0,1);
-    const block=Math.max(10,Math.round(w*.023)), cols=Math.ceil(w/block);
-    const dark=pencil?new Uint16Array(cols*Math.ceil(h/block)):null;
-    const gray=pencil?new Uint8Array(w*h):null;
-    const tones=[];
-    for(let y=6;y<h;y+=27)for(let x=6;x<w;x+=27){
-      const k=(y*w+x)*4;
-      tones.push(luma(d[k],d[k+1],d[k+2]));
-    }
-    tones.sort((a,b)=>a-b);
-    const paper=tones[Math.floor(tones.length*.78)]??255;
-    const dimPaper=paper<208 && s>.35;
-    const neighbors=[[-1,0],[1,0],[0,-1],[0,1]];
-    if(dark) for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-      const j=(y*w+x)*4, r=d[j],g=d[j+1],b=d[j+2];
-      gray[y*w+x]=luma(r,g,b);
-      if(Math.max(r,g,b)<119 && Math.max(r,g,b)-Math.min(r,g,b)<28)
-        dark[Math.floor(y/block)*cols+Math.floor(x/block)]++;
-    }
-    for(let y=0,j=0;y<h;y++) for(let x=0;x<w;x++,j+=4) {
-      const r=d[j],g=d[j+1],b=d[j+2], l=luma(r,g,b);
-      const upper=Math.max(r,g,b);
-      const color=Math.max(red && r>72?pigment(r,g,b):0,blue && b>65?pigment(r,g,b,true):0);
-      if(color>(dimPaper ? 18-s*21 : 40-s*24) && upper>l+(dimPaper?2:7)) {
-        // Restore ink-on-paper brightness rather than painting rectangular patches.
-        const factor=clamp((color-22+s*10)/34,.42,1);
-        let replacement=Math.min(255,upper+(color*factor));
-        if(dimPaper) replacement=Math.max(upper,paper);
-        else if (replacement>=234 || color>62) replacement=255;
-        d[j]=d[j+1]=d[j+2]=Math.round(replacement);
-      } else if(dark && l>=Math.round(170-s*68) && l<228 && upper-Math.min(r,g,b)<24) {
-        const bx=Math.floor(x/block),by=Math.floor(y/block);
-        let nearby=0;
-        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
-          if(bx+ox>=0&&bx+ox<cols)nearby+=dark[(by+oy)*cols+bx+ox]||0;
-        }
-        if(nearby>Math.max(2,block*block*(.025+s*.025))) continue;
-        // Require local paper contrast: leave even scan shadows alone.
-        const dx=Math.max(2,Math.round(block*.27));
-        let background=l,n=0;
-        for(const [ux,uy] of neighbors){
-          const ox=ux*dx,oy=uy*dx;
-          if(x+ox<0||x+ox>=w||y+oy<0||y+oy>=h)continue;
-          const g0=gray[(y+oy)*w+x+ox];
-          if(g0>l+13){background=Math.max(background,g0);n++;}
-        }
-        if(n>=2) d[j]=d[j+1]=d[j+2]=background;
+    const s=clamp(Number(strength ?? .6),0,1);
+    const bg=localPaperBg(d,w,h,28);
+
+    // Precompute smooth local background per pixel.
+    const bgR = new Uint8Array(w * h);
+    const bgG = new Uint8Array(w * h);
+    const bgB = new Uint8Array(w * h);
+    const bgL = new Uint8Array(w * h);
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        const [rr, gg, bb, ll] = bg.at(x, y);
+        bgR[i] = rr + 0.5; bgG[i] = gg + 0.5; bgB[i] = bb + 0.5; bgL[i] = ll + 0.5;
       }
     }
+
+    // Pass 1: Red & blue ink removal with local background inpainting + halo cleanup.
+    if (red || blue) {
+      const colMask = new Uint8Array(w * h); // 1 = red, 2 = blue
+      const pureThr = 34 - s * 16;
+      const absThrRed = Math.max(7, 13 - s * 6);
+      const absThrBlue = Math.max(8, 14 - s * 6);
+      const ratioThr = 0.092 - s * 0.025;
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        const r = d[j], g = d[j + 1], b = d[j + 2], l = luma(r, g, b);
+        const dr = bgR[i] - r, dg = bgG[i] - g, db = bgB[i] - b;
+        const drop = bgL[i] - l;
+        if (red) {
+          const redPure = Math.min(r - g, r - b);
+          const redAbs = Math.min(dg, db) - dr;
+          const maxAbs = Math.max(1, dg, db);
+          if ((redPure > pureThr && r > 58) ||
+              (drop > 12 && bgL[i] >= 90 && redAbs >= absThrRed && redAbs / maxAbs >= ratioThr && r - g >= 6 && r - b >= 5)) {
+            colMask[i] = 1;
+            continue;
+          }
+        }
+        if (blue) {
+          const bluePure = Math.min(b - r, b - g);
+          const blueAbs = Math.min(dr, dg) - db;
+          const maxAbs = Math.max(1, dr, dg);
+          if ((bluePure > pureThr && b > 52) ||
+              (drop > 12 && bgL[i] >= 90 && blueAbs >= absThrBlue && blueAbs / maxAbs >= ratioThr && b - r >= 6 && b - g >= 5)) {
+            colMask[i] = 2;
+          }
+        }
+      }
+      // Dilate 2 iterations into anti-aliased colored fringe while sparing neutral crisp black print core.
+      let frontier = new Uint8Array(colMask);
+      for (let iter = 0; iter < 2; iter++) {
+        const next = new Uint8Array(w * h);
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            if (colMask[i]) continue;
+            const nb = frontier[i - 1] || frontier[i + 1] || frontier[i - w] || frontier[i + w];
+            if (!nb) continue;
+            const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2], l = luma(r, g, b);
+            const dr = bgR[i] - r, dg = bgG[i] - g, db = bgB[i] - b, drop = bgL[i] - l;
+            if (drop <= 7) continue;
+            const neutralCore = drop > bgL[i] * 0.44 && Math.abs(dr - dg) <= 3 && Math.abs(dr - db) <= 3;
+            if (neutralCore) continue;
+            if ((nb === 1 && (r - g >= 3 || dg - dr >= 4)) || (nb === 2 && (b - r >= 3 || dr - db >= 4))) {
+              colMask[i] = nb;
+              next[i] = nb;
+            }
+          }
+        }
+        frontier = next;
+      }
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        if (!colMask[i]) continue;
+        if (bgL[i] >= 245) {
+          d[j] = d[j + 1] = d[j + 2] = 255;
+        } else {
+          d[j] = bgR[i]; d[j + 1] = bgG[i]; d[j + 2] = bgB[i];
+        }
+      }
+    }
+
+    // Pass 2: Smart pencil & dark handwriting removal while preserving printed stems, underlines & solid graphics.
+    if (pencil && w >= 24 && h >= 16) {
+      const gray = new Uint8Array(w * h);
+      const fg = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        const l = luma(d[j], d[j + 1], d[j + 2]);
+        gray[i] = l;
+        const chroma = Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]);
+        if (bgL[i] >= 85 && chroma < 38 && (bgL[i] - l) > Math.max(20, bgL[i] * 0.135)) fg[i] = 1;
+      }
+      // 8-connected components
+      const label = new Int32Array(w * h);
+      const queue = new Int32Array(w * h);
+      const ccs = [];
+      let nextId = 0;
+      for (let i = 0; i < w * h; i++) {
+        if (!fg[i] || label[i]) continue;
+        const id = ++nextId;
+        let head = 0, tail = 1;
+        queue[0] = i; label[i] = id;
+        let x0 = w, x1 = -1, y0 = h, y1 = -1, maxDrop = 0, sumDrop = 0;
+        while (head < tail) {
+          const k = queue[head++], x = k % w, y = (k / w) | 0;
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+          const dp = bgL[k] - gray[k];
+          if (dp > maxDrop) maxDrop = dp;
+          sumDrop += dp;
+          for (let dy = -1; dy <= 1; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              if (!dx && !dy) continue;
+              const nx = x + dx;
+              if (nx < 0 || nx >= w) continue;
+              const nk = ny * w + nx;
+              if (fg[nk] && !label[nk]) { label[nk] = id; queue[tail++] = nk; }
+            }
+          }
+        }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        ccs.push({
+          id, x0, y0, x1, y1, w: cw, h: ch, area: tail,
+          fill: tail / (cw * ch), maxDrop, avgDrop: sumDrop / tail,
+          cx: (x0 + x1) / 2, cy: (y0 + y1) / 2
+        });
+      }
+
+      // Detect crisp printed baselines via sliding cy-center peaks of strictly small crisp glyphs.
+      // Immune to tall handwriting touching the printed line from above or below!
+      const maxSmallH = Math.min(34, Math.max(24, Math.round(w * 0.032)));
+      const smallCrisp = ccs.filter(c =>
+        c.h >= 5 && c.h <= maxSmallH && c.w >= 2 && c.w <= maxSmallH * 1.45 &&
+        c.maxDrop >= 40 && c.area >= 6 && !(c.fill >= 0.46 && Math.min(c.w, c.h) >= 12)
+      );
+      const cyScore = new Float32Array(h);
+      const winR = 6;
+      for (const c of smallCrisp) {
+        const yFrom = Math.max(0, Math.round(c.cy) - winR);
+        const yTo = Math.min(h - 1, Math.round(c.cy) + winR);
+        const wt = c.h <= 28 ? 1 : 0.4;
+        for (let y = yFrom; y <= yTo; y++) cyScore[y] += wt;
+      }
+      // Pick local maxima of cyScore (non-maximum suppression radius 18px)
+      const peaks = [];
+      for (let y = 3; y < h - 3; y++) {
+        if (cyScore[y] < 2) continue;
+        let isMax = true;
+        for (let dy = -9; dy <= 9; dy++) {
+          const ny = y + dy;
+          if (ny >= 0 && ny < h && (cyScore[ny] > cyScore[y] || (cyScore[ny] === cyScore[y] && dy < 0))) {
+            isMax = false; break;
+          }
+        }
+        if (isMax) peaks.push({ y, score: cyScore[y] });
+      }
+      peaks.sort((a, b) => b.score - a.score);
+      const chosenPeaks = [];
+      for (const pk of peaks) {
+        if (chosenPeaks.some(p => Math.abs(p.y - pk.y) < 18)) continue;
+        chosenPeaks.push(pk);
+      }
+      chosenPeaks.sort((a, b) => a.y - b.y);
+
+      const printRows = [];
+      for (const pk of chosenPeaks) {
+        const members = smallCrisp.filter(c => Math.abs(c.cy - pk.y) <= 8).sort((a, b) => a.x0 - b.x0);
+        if (!members.length) continue;
+        const hs = members.map(m => m.h).sort((a, b) => a - b);
+        const p80H = hs[Math.min(hs.length - 1, Math.floor(hs.length * 0.82))];
+        const y0 = Math.min(...members.map(m => m.y0));
+        const y1 = Math.max(...members.map(m => m.y1));
+        const x0 = members[0].x0;
+        const x1 = Math.max(...members.map(m => m.x1));
+        const avgMaxD = members.reduce((acc, m) => acc + m.maxDrop, 0) / members.length;
+        if (avgMaxD >= 45) {
+          printRows.push({ cy: pk.y, y0, y1, x0, x1, p80H, count: members.length, members });
+        }
+      }
+
+      const densePrintRows = printRows.filter(r => r.count >= 5 && r.x1 - r.x0 >= Math.max(55, r.p80H * 2.5));
+      const printHs = densePrintRows.flatMap(r => r.members.map(m => m.h)).sort((a, b) => a - b);
+      const p82Glyph = printHs.length >= 6 ? printHs[Math.floor(printHs.length * 0.82)] : 0;
+      const fallbackH = smallCrisp.length >= 4 ? [...smallCrisp].map(c => c.h).sort((a, b) => a - b)[Math.floor(smallCrisp.length * 0.82)] : 20;
+      const Hp = clamp(Math.max(p82Glyph, fallbackH, 18), 16, 36);
+
+      // Detect horizontal printed fill-in-the-blank underlines along printed rows.
+      const underlines = [];
+      const minUnderline = Math.max(42, Math.round(Hp * 2.1));
+      const underlineGuard = new Uint8Array(w * h);
+      for (const row of printRows) {
+        const yFrom = clamp(Math.floor(row.cy + Math.max(2, Hp * 0.15)), 2, h - 3);
+        const yTo = clamp(Math.ceil(row.cy + Math.max(12, Hp * 0.85)), 2, h - 3);
+        const thinAt = new Uint8Array(w);
+        const thinY = new Int16Array(w).fill(-1);
+        for (let y = yFrom; y <= yTo; y++) {
+          let runStart = -1;
+          for (let x = 0; x <= w; x++) {
+            const on = x < w && fg[y * w + x];
+            if (on && runStart < 0) runStart = x;
+            if (!on && runStart >= 0) {
+              const len = x - runStart;
+              if (len >= minUnderline) {
+                let thinCount = 0;
+                for (let rx = runStart; rx < x; rx += 2) {
+                  let up = 0, dn = 0;
+                  while (up < 8 && y - up - 1 >= 0 && fg[(y - up - 1) * w + rx]) up++;
+                  while (dn < 8 && y + dn + 1 < h && fg[(y + dn + 1) * w + rx]) dn++;
+                  if (up + dn + 1 <= 6) thinCount++;
+                }
+                if (thinCount >= (len / 2) * 0.52) {
+                  for (let rx = runStart; rx < x; rx++) { thinAt[rx] = 1; thinY[rx] = y; }
+                }
+              }
+              runStart = -1;
+            }
+          }
+        }
+        let ux0 = -1;
+        for (let x = 0; x <= w; x++) {
+          if (x < w && thinAt[x] && ux0 < 0) ux0 = x;
+          if ((x === w || !thinAt[x]) && ux0 >= 0) {
+            const ux1 = x - 1;
+            if (ux1 - ux0 + 1 >= minUnderline) {
+              const ys = [];
+              for (let rx = ux0; rx <= ux1; rx++) if (thinY[rx] >= 0) ys.push(thinY[rx]);
+              const yMid = median(ys);
+              const u = { x0: ux0, x1: ux1, yTop: Math.max(0, yMid - 2), yBot: Math.min(h - 1, yMid + 2) };
+              underlines.push(u);
+              for (let uy = u.yTop; uy <= u.yBot; uy++) {
+                for (let ux = u.x0; ux <= u.x1; ux++) underlineGuard[uy * w + ux] = 1;
+              }
+            }
+            ux0 = -1;
+          }
+        }
+      }
+
+      // Classify components as printed vs handwriting.
+      const sizeRatio = 1.72 - s * 0.28;
+      const wideRatio = 2.65 - s * 0.42;
+      const eraseCC = new Uint8Array(ccs.length + 1);
+      const isBigHW = new Uint8Array(ccs.length + 1);
+      const onUnderline = new Uint8Array(ccs.length + 1);
+      const isSolid = new Uint8Array(ccs.length + 1);
+
+      for (const c of ccs) {
+        if (c.fill >= 0.46 && Math.min(c.w, c.h) >= 12) { isSolid[c.id] = 1; continue; }
+        const thinRule = c.h <= Math.max(6, Hp * 0.28) && c.w > c.h * 4;
+        if (thinRule) continue;
+        // Handwriting sitting strictly OVER a fill-in-the-blank underline.
+        const hitU = underlines.find(u => {
+          const ov = Math.min(c.x1, u.x1 - 1) - Math.max(c.x0, u.x0 + 1);
+          return ov >= Math.max(4, c.w * 0.70) &&
+            c.y1 >= u.yTop - Math.round(Hp * 1.1) && c.y0 <= u.yBot + Math.round(Hp * 0.55);
+        });
+        if (hitU && (c.y0 < hitU.yTop - Math.round(Hp * 0.28))) {
+          onUnderline[c.id] = 1;
+          eraseCC[c.id] = 1;
+          continue;
+        }
+        if (c.h > Hp * sizeRatio || (c.w > Hp * wideRatio && c.h > Hp * 0.78)) {
+          isBigHW[c.id] = 1;
+          eraseCC[c.id] = 1;
+        }
+      }
+
+      // Sacred printed rows: peaks with >= 6 crisp small glyphs (not dominated by centered big handwriting),
+      // PLUS aligned short continuation lines directly below a confirmed printed row (e.g. "的站法。", "____ 只。").
+      const confirmedRows = [];
+      for (const row of printRows) {
+        const nonErased = row.members.filter(m => !eraseCC[m.id] && m.h <= Hp * 1.35);
+        const bigCentered = ccs.filter(c => isBigHW[c.id] && Math.abs(c.cy - row.cy) <= Hp * 0.72);
+        const pArea = nonErased.reduce((acc, m) => acc + m.area, 0);
+        const bArea = bigCentered.reduce((acc, m) => acc + m.area, 0);
+        const prevRow = confirmedRows[confirmedRows.length - 1];
+        const isDensePrint = nonErased.length >= 6 && (row.x1 - row.x0) >= Math.max(65, Hp * 3.0) && pArea >= bArea * 1.45;
+        const isShortPrint = !confirmedRows.length && nonErased.length >= 3 && (row.x1 - row.x0) >= Hp * 2.2 && bArea === 0;
+        const leftMostX = nonErased.length ? nonErased[0].x0 : w;
+        const isContinuation = prevRow && row.cy - prevRow.cy >= Hp * 1.0 && row.cy - prevRow.cy <= Hp * 2.4 &&
+          nonErased.length >= 1 && leftMostX <= prevRow.x0 + Hp * 5.2 &&
+          (leftMostX <= prevRow.x0 + Hp * 2.5 || underlines.some(u => Math.abs(u.yTop - row.cy) <= Hp && u.x0 <= prevRow.x0 + Hp * 2.5)) &&
+          bArea <= pArea * 0.35;
+        if (isDensePrint || isShortPrint || isContinuation) {
+          let rx0 = nonErased[0].x0;
+          let rx1 = Math.max(...nonErased.map(m => m.x1));
+          // Cap rx1 before a separated right-side handwriting cluster on the same horizontal band.
+          const rowBig = ccs.filter(c => isBigHW[c.id] && c.cy >= row.cy - Hp * 0.7 && c.cy <= row.cy + Hp * 1.1);
+          if (rowBig.length) {
+            const firstBigX = Math.min(...rowBig.map(b => b.x0));
+            const leftCore = nonErased.filter(m => m.x1 <= firstBigX - Hp * 0.6);
+            if (leftCore.length && firstBigX > rx0 + Hp * 1.2) {
+              // Check if there's an actual whitespace gap before big handwriting (not inline overlap).
+              const maxLeftX = Math.max(...leftCore.map(m => m.x1));
+              if (firstBigX - maxLeftX >= Hp * 1.1) rx1 = maxLeftX;
+            }
+          }
+          const py0 = Math.max(0, Math.round(row.cy - Hp * 0.78));
+          const py1 = Math.min(h - 1, Math.round(row.cy + Hp * 0.78));
+          confirmedRows.push({ ...row, x0: rx0, x1: rx1, py0, py1 });
+        }
+      }
+
+      // Build pixel-level printBandGuard protecting sacred printed rows (excluding areas above underlines).
+      const printBandGuard = new Uint8Array(w * h);
+      for (const r of confirmedRows) {
+        for (let y = r.py0; y <= r.py1; y++) {
+          for (let x = Math.max(0, r.x0 - 4); x <= Math.min(w - 1, r.x1 + 4); x++) {
+            printBandGuard[y * w + x] = 1;
+          }
+        }
+      }
+      for (const u of underlines) {
+        const topClear = Math.max(0, u.yTop - Math.round(Hp * 2.0));
+        for (let y = topClear; y < u.yTop; y++) {
+          for (let x = u.x0 + 1; x <= u.x1 - 1; x++) printBandGuard[y * w + x] = 0;
+        }
+      }
+
+      const inConfirmedRow = c => confirmedRows.some(r =>
+        c.cy >= r.py0 - 2 && c.cy <= r.py1 + 2 && c.x1 >= r.x0 - Hp && c.x0 <= r.x1 + Hp
+      );
+
+      // Erase working-area handwriting ABOVE first printed row, BELOW last printed row, and in separated clusters!
+      const bigList = ccs.filter(c => isBigHW[c.id]);
+      if (bigList.length) {
+        const firstPrintY = confirmedRows.length ? Math.min(...confirmedRows.map(r => r.py0)) : h;
+        const lastPrintY = confirmedRows.length ? Math.max(...confirmedRows.map(r => r.py1)) : 0;
+        const hasBigAbove = bigList.some(b => b.y0 < firstPrintY - 4);
+        const hasBigBelow = bigList.some(b => b.y1 > lastPrintY + 4);
+        const nearRadX = Math.round(Hp * (2.2 + s * 1.1));
+        const nearRadY = Math.round(Hp * (1.7 + s * 0.8));
+        for (let pass = 0; pass < 2; pass++) {
+          const seeds = ccs.filter(c => eraseCC[c.id] && !onUnderline[c.id]);
+          for (const c of ccs) {
+            if (eraseCC[c.id] || isSolid[c.id]) continue;
+            if (c.h <= Math.max(5, Hp * 0.25) && c.w > c.h * 4) continue;
+            if (inConfirmedRow(c)) continue;
+            if (confirmedRows.length && c.y0 > lastPrintY + 2 && hasBigBelow) {
+              eraseCC[c.id] = 1;
+              continue;
+            }
+            if (confirmedRows.length && c.y1 < firstPrintY - 2 && hasBigAbove) {
+              eraseCC[c.id] = 1;
+              continue;
+            }
+            const nearSeed = seeds.some(b =>
+              c.x0 <= b.x1 + nearRadX && c.x1 >= b.x0 - nearRadX &&
+              c.y0 <= b.y1 + nearRadY && c.y1 >= b.y0 - nearRadY
+            );
+            if (nearSeed) eraseCC[c.id] = 1;
+          }
+        }
+      }
+
+      // Also catch faint pale graphite strokes outside confirmed printed rows.
+      const faintMax = Math.round(30 + s * 34);
+      const faintAvg = Math.round(22 + s * 22);
+      for (const c of ccs) {
+        if (eraseCC[c.id] || isSolid[c.id] || inConfirmedRow(c)) continue;
+        if (c.maxDrop <= faintMax && c.avgDrop <= faintAvg) eraseCC[c.id] = 1;
+      }
+
+      // Build final pixel erase mask, sparing underlineGuard and (for touching handwriting) printBandGuard!
+      const erasePix = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const id = label[i];
+        if (!id || !eraseCC[id] || underlineGuard[i]) continue;
+        if (!onUnderline[id] && printBandGuard[i]) continue;
+        erasePix[i] = 1;
+      }
+      // 1px anti-alias fringe cleanup around erased handwriting pixels
+      const fringe = new Uint8Array(w * h);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (erasePix[i] || underlineGuard[i] || printBandGuard[i]) continue;
+          if (erasePix[i - 1] || erasePix[i + 1] || erasePix[i - w] || erasePix[i + w]) {
+            const dp = bgL[i] - gray[i];
+            if (dp > 6 && dp < 58 && (!label[i] || eraseCC[label[i]])) fringe[i] = 1;
+          }
+        }
+      }
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        if (!erasePix[i] && !fringe[i]) continue;
+        if (bgL[i] >= 245) {
+          d[j] = d[j + 1] = d[j + 2] = 255;
+        } else {
+          d[j] = bgR[i]; d[j + 1] = bgG[i]; d[j + 2] = bgB[i];
+        }
+      }
+    }
+
+    // Pass 3: Optional paper normalization & reverse-side bleed-through suppression.
+    if (whiten) {
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        const r = d[j], g = d[j + 1], b = d[j + 2], l = luma(r, g, b);
+        const bL = bgL[i];
+        if (bL < 85) continue;
+        const drop = bL - l;
+        const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+        const lowCut = Math.max(18, bL * 0.135);
+        if (drop <= lowCut && chroma < 24) {
+          d[j] = d[j + 1] = d[j + 2] = 255;
+        } else if (chroma >= 24) {
+          const gain = 255 / Math.max(120, bL);
+          d[j] = clamp(Math.round(r * gain), 0, 255);
+          d[j + 1] = clamp(Math.round(g * gain), 0, 255);
+          d[j + 2] = clamp(Math.round(b * gain), 0, 255);
+        } else {
+          const highCut = Math.max(lowCut + 30, bL * 0.62);
+          const t = clamp((drop - lowCut) / (highCut - lowCut), 0, 1);
+          const v = Math.round(255 * (1 - Math.pow(t, 0.92)));
+          d[j] = d[j + 1] = d[j + 2] = v;
+        }
+      }
+    }
+
     ctx.putImageData(image,0,0);
     return out;
   }
@@ -276,9 +840,21 @@
   function redClusters(w,h,d,weak=false) {
     const mask=new Uint8Array(w*h), queue=new Uint32Array(w*h);
     const red=new Uint8Array(w*h);
-    for(let i=0;i<mask.length;i++){
+    const bg=weak ? localPaperBg(d,w,h,28) : null;
+    for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i++){
       const j=i*4, r=d[j],g=d[j+1],b=d[j+2];
-      if(r>84 && (weak ? r-g>1 && r-b>2 : pigment(r,g,b)>42)) red[i]=1;
+      if(!weak) {
+        if(r>78 && pigment(r,g,b)>40) red[i]=1;
+      } else {
+        const ti=Math.floor(y/bg.cell)*bg.cols+Math.floor(x/bg.cell);
+        const bL=bg.bgL[ti];
+        if(bL<90) continue;
+        const dr=bg.bgR[ti]-r, dg=bg.bgG[ti]-g, db=bg.bgB[ti]-b;
+        const redAbs=Math.min(dg,db)-dr;
+        const drop=bL-luma(r,g,b);
+        if((r>84 && r-g>1 && r-b>2) ||
+            (drop>12 && redAbs>=4 && r-g>=3 && r-b>=3)) red[i]=1;
+      }
     }
     // One-pixel bridge covers thin breaks from compression/downsampling.
     for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++) {
@@ -294,18 +870,20 @@
         const k=queue[head++],x=k%w,y=Math.floor(k/w);
         x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
         for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-          const n=k+dy*w+dx;
+          const ny=y+dy, nx=x+dx;
+          if(ny<0||ny>=h||nx<0||nx>=w) continue;
+          const n=ny*w+nx;
           if(mask[n]){mask[n]=0;queue[end++]=n;}
         }
       }
       const cw=x1-x0+1,ch=y1-y0+1, density=end/(cw*ch);
-      if(y0<h*.11 || x0<w*.007 || x1>w*.993) continue;
+      if(y0<h*.15 || x0<w*.015 || x1>w*.985) continue;
       if(end<13 || Math.min(cw,ch)<8 || cw>w*.19 || ch>h*.13 || density>.77 || density<.035) continue;
       const hist = new Uint32Array(8), diagonals=[0,0];
       let center=0, sumX=0,sumY=0,sumXY=0,x2=0,y2=0;
       for(let k=0;k<end;k++){
-        const xx=((queue[k]%w-x0)/(cw-1)-.5)*2;
-        const yy=((Math.floor(queue[k]/w)-y0)/(ch-1)-.5)*2;
+        const xx=((queue[k]%w-x0)/Math.max(1,cw-1)-.5)*2;
+        const yy=((Math.floor(queue[k]/w)-y0)/Math.max(1,ch-1)-.5)*2;
         sumX+=xx;sumY+=yy;sumXY+=xx*yy;x2+=xx*xx;y2+=yy*yy;
         if(Math.abs(xx)<.33&&Math.abs(yy)<.33)center++;
         const theta = Math.floor(((Math.atan2(yy,xx)+Math.PI)/(2*Math.PI)*8+.5))%8;
@@ -318,12 +896,13 @@
       let kind,confidence,reason;
       const diagonalSupport=Math.min(hist[1],hist[3],hist[5],hist[7]);
       const large = Math.min(cw,ch)>=Math.max(8,Math.min(w,h)*.023);
-      const corr = (sumXY-sumX*sumY/end)/Math.sqrt((x2-sumX*sumX/end)*(y2-sumY*sumY/end));
-      if(!weak && large && cw/ch>=.58 && cw/ch<=1.8 && center/end>.055 && diagonalSupport>=end*.062 &&
+      const denom=Math.sqrt(Math.max(1e-6,(x2-sumX*sumX/end)*(y2-sumY*sumY/end)));
+      const corr = (sumXY-sumX*sumY/end)/denom;
+      if(large && cw/ch>=.58 && cw/ch<=1.8 && center/end>.055 && diagonalSupport>=end*.062 &&
           Math.min(...diagonals)>end*.19 && diagonals[0]+diagonals[1]>=end*.61){
-        kind='cross';confidence=.87;reason='识别到疑似红叉（两条交叉笔画）';
-      } else if(!weak && large && cw/ch>=.55 && cw/ch<=2.5 && center/end<.065 &&
-          Array.from(hist).filter(v=>v>=end*.036).length>=7) {
+        kind='cross';confidence=weak?.76:.87;reason='识别到疑似红叉（两条交叉笔画）';
+      } else if(large && cw/ch>=.52 && cw/ch<=2.5 && center/end<.085 &&
+          Array.from(hist).filter(v=>v>=end*.034).length>=7) {
         let neutral=0;
         for(let y=y0+Math.floor(ch/3);y<y0+Math.ceil(ch*2/3);y++)
           for(let x=x0+Math.floor(cw/3);x<x0+Math.ceil(cw*2/3);x++){
@@ -331,11 +910,11 @@
             if(luma(d[j],d[j+1],d[j+2])<158&&Math.abs(d[j]-d[j+1])<14)neutral++;
           }
         if(x0>w*.15 && neutral<Math.max(3,cw*ch*.009))continue;
-        kind='circle';confidence=.61;reason='识别到疑似红圈（也可能是标注或印刷图示）';
-      } else if(weak && ch>=8 && cw>=Math.max(13,w*.017) && cw<w*.056 &&
-          ch<h*.065 && cw/ch>.91 && cw/ch<3.8 && corr>.92) {
-        kind='slash';confidence=.49;reason='识别到疑似浅红斜线，可能是划去答案，也可能只是批注';
-      } else continue; // Skip ticks and unreadable scores. A slash is low evidence.
+        kind='circle';confidence=weak?.56:.64;reason='识别到疑似红圈（可能是圈出错误步骤）';
+      } else if(weak && ch>=8 && cw>=Math.max(13,w*.016) && cw<w*.06 &&
+          ch<h*.068 && cw/ch>.85 && cw/ch<3.8 && corr>.90) {
+        kind='slash';confidence=.54;reason='识别到疑似红笔斜杠（可能是划去错误答案）';
+      } else continue; // Skip ticks and unreadable scores.
       out.push({x:x0,y:y0,w:cw,h:ch,kind,confidence,reason});
     }
     return out;
@@ -346,7 +925,7 @@
     const proj=new Uint32Array(w);
     const l=new Uint8Array(w*h);
     for(let i=0;i<l.length;i++)l[i]=luma(d[i*4],d[i*4+1],d[i*4+2]);
-    for(let y=Math.max(3,Math.floor(h*.12));y<h*.94;y++)for(let x=3;x<w-3;x++){
+    for(let y=Math.max(3,Math.floor(h*.16));y<h*.94;y++)for(let x=Math.max(3,Math.floor(w*.04));x<w-Math.max(3,Math.floor(w*.04));x++){
       const i=y*w+x;
       if(Math.max(l[i-3],l[i+3],l[i-w*2],l[i+w*2])-l[i]>17)proj[x]++;
     }
@@ -373,8 +952,8 @@
   function suggestRegions(source) {
     const sm=sample(source),{w,h,d,sx,sy}=sm;
     const strong=redClusters(w,h,d);
-    const weak=source.width>source.height*1.12 ? redClusters(w,h,d,true) : [];
-    const marks=strong.concat(weak.filter(a=>!strong.some(b=>Math.abs(a.x-b.x)<12&&Math.abs(a.y-b.y)<12)));
+    const weak=redClusters(w,h,d,true);
+    const marks=strong.concat(weak.filter(a=>!strong.some(b=>Math.abs(a.x-b.x)<14&&Math.abs(a.y-b.y)<14)));
     if(!marks.length) return [];
     const gutter=source.width>source.height*1.12?splitColumn(sm):null;
     const gray = new Uint8Array(w*h);
@@ -429,30 +1008,53 @@
   const MAX_QUESTIONS = 64;
 
   function paperMask({w,h,d}) {
-    const cell=34, cols=Math.ceil(w/cell), rows=Math.ceil(h/cell);
-    const bg=new Uint8Array(cols*rows), values=new Uint8Array(w*h), mask=new Uint8Array(w*h);
+    const bg=localPaperBg(d,w,h,32);
+    const values=new Uint8Array(w*h), mask=new Uint8Array(w*h), drops=new Uint8Array(w*h);
     for(let i=0,j=0;i<values.length;i++,j+=4)values[i]=luma(d[j],d[j+1],d[j+2]);
-    for(let a=0;a<rows;a++)for(let b=0;b<cols;b++){
-      const chunk=[];
-      for(let y=a*cell;y<Math.min(h,(a+1)*cell);y+=4)
-        for(let x=b*cell;x<Math.min(w,(b+1)*cell);x+=4)chunk.push(values[y*w+x]);
-      chunk.sort((p,q)=>p-q);
-      bg[a*cols+b]=chunk[Math.floor(chunk.length*.82)];
-    }
     for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
       const i=y*w+x,j=i*4,v=values[i],r=d[j],g=d[j+1],b=d[j+2];
-      const paper=bg[Math.floor(y/cell)*cols+Math.floor(x/cell)];
-      if(v<198 && paper-v>Math.max(20,paper*.126) &&
-          Math.max(r,g,b)-Math.min(r,g,b)<47)mask[i]=1;
+      const ti=Math.floor(y/bg.cell)*bg.cols+Math.floor(x/bg.cell);
+      const paper=bg.bgL[ti];
+      if(paper<90) continue; // ignore dark desk margins outside the exam paper
+      const dr=bg.bgR[ti]-r, dg=bg.bgG[ti]-g, db=bg.bgB[ti]-b;
+      const redExcess=Math.min(dg,db)-dr;
+      if(redExcess>=8 && r-g>=6) continue; // exclude red pen grading marks
+      const dp=paper-v;
+      if(v<198 && dp>Math.max(20,paper*.13) && Math.max(r,g,b)-Math.min(r,g,b)<47){
+        mask[i]=1;
+        drops[i]=clamp(dp,0,255);
+      }
     }
-    return mask;
+    return {mask,drops};
   }
 
-  function laneRows(mask,w,h,a,b) {
+  function extractPrintCCs(mask, drops, w, h) {
+    const seen=new Uint8Array(w*h), q=new Int32Array(w*h), ccs=[];
+    for(let i=0;i<w*h;i++){
+      if(!mask[i]||seen[i])continue;
+      let head=0,tail=1;q[0]=i;seen[i]=1;
+      let x0=w,x1=-1,y0=h,y1=-1,maxDrop=0;
+      while(head<tail){
+        const k=q[head++],x=k%w,y=(k/w)|0;
+        if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        if(drops[k]>maxDrop)maxDrop=drops[k];
+        if(x>0&&mask[k-1]&&!seen[k-1]){seen[k-1]=1;q[tail++]=k-1;}
+        if(x+1<w&&mask[k+1]&&!seen[k+1]){seen[k+1]=1;q[tail++]=k+1;}
+        if(y>0&&mask[k-w]&&!seen[k-w]){seen[k-w]=1;q[tail++]=k-w;}
+        if(y+1<h&&mask[k+w]&&!seen[k+w]){seen[k+w]=1;q[tail++]=k+w;}
+      }
+      const cw=x1-x0+1,ch=y1-y0+1;
+      if(tail<3||cw>w*.45||ch>h*.45)continue;
+      ccs.push({x0,y0,x1,y1,w:cw,h:ch,area:tail,fill:tail/(cw*ch),maxDrop,cy:(y0+y1)/2});
+    }
+    return ccs;
+  }
+
+  function laneRows(mask,w,h,a,b,yStart=2) {
     const width=b-a, gray=new Uint32Array(h), min=new Uint32Array(h).fill(b), max=new Int32Array(h).fill(-1);
     let ink=0;
     const margin=Math.max(2,Math.round(width*.018));
-    for(let y=2;y<h-2;y++){
+    for(let y=Math.max(2,yStart);y<h-2;y++){
       for(let x=a+margin;x<b-margin;x++){
         if(!mask[y*w+x])continue;
         gray[y]++; min[y]=Math.min(min[y],x);max[y]=x;
@@ -469,23 +1071,127 @@
   }
 
   function paperLayout(canvas, requested) {
-    const sm=sample(canvas,920),{w,h}=sm,mask=paperMask(sm);
+    const sm=sample(canvas,920),{w,h}=sm,{mask,drops}=paperMask(sm);
     let gutter=requested==='one'?null:splitColumn(sm);
     if(requested==='two' && gutter==null)gutter=Math.floor(w/2);
+    // On two-column exams, find full-page header rows that bridge across the center gutter near the top.
+    let headerY=2;
+    if(gutter!=null){
+      const bandL=Math.max(2,gutter-Math.round(w*.045)), bandR=Math.min(w-2,gutter+Math.round(w*.045));
+      const bridge=new Uint32Array(Math.floor(h*.20));
+      for(let y=2;y<bridge.length;y++){
+        for(let x=bandL;x<=bandR;x++) if(mask[y*w+x]) bridge[y]++;
+      }
+      const bGroups=bands(bridge,2,4).filter(b=>b.end-b.start>=2);
+      if(bGroups.length){
+        const lastH=bGroups[bGroups.length-1].end;
+        headerY=Math.min(Math.floor(h*.195), lastH+Math.max(6,Math.round(h*.018)));
+      }
+    }
     let lanes;
     if(gutter!=null){
-      lanes=[laneRows(mask,w,h,0,gutter),laneRows(mask,w,h,gutter,w)];
+      lanes=[laneRows(mask,w,h,0,gutter,headerY),laneRows(mask,w,h,gutter,w,headerY)];
       const enough=lanes.every(lane=>lane.lines.filter(row=>row.x1-row.x0>(lane.b-lane.a)*.17).length>=2);
-      if(requested!=='two' && !enough)gutter=null;
+      if(requested!=='two' && !enough){
+        gutter=null;
+        headerY=2;
+      }
     }
-    if(gutter==null)lanes=[laneRows(mask,w,h,0,w)];
+    if(gutter==null)lanes=[laneRows(mask,w,h,0,w,2)];
+    const ccs=extractPrintCCs(mask,drops,w,h);
     const xTo = v=>clamp(Math.round(v*sm.sx),0,canvas.width);
     const yTo = v=>clamp(Math.round(v*sm.sy),0,canvas.height);
-    return {lanes,mode:gutter==null?'one':'two',gutter:gutter==null?null:xTo(gutter),width:w,height:h,xTo,yTo,canvas};
+    return {lanes,mode:gutter==null?'one':'two',gutter:gutter==null?null:xTo(gutter),
+      headerY,ccs,width:w,height:h,xTo,yTo,canvas};
+  }
+
+  // When handwriting fills the whitespace between questions, visualBlocks yields one tall merged block.
+  // Split merged blocks along crisp left-margin printed question-start rows (preserving dense text blocks).
+  function splitMergedBlock(block, lane, layout) {
+    const { height: h, ccs } = layout, { a, b } = lane, width = b - a;
+    const laneCCs = ccs.filter(c => c.x0 >= a + width * .04 && c.x1 <= b - width * .02 &&
+      c.y0 >= block.start - 2 && c.y1 <= block.end + 2);
+    if (laneCCs.length < 18) return [block];
+    const maxPrintH = Math.min(24, Math.max(12, Math.round(h * 0.036)));
+    const compact = laneCCs.filter(c => c.h >= 4 && c.h <= maxPrintH && c.w >= 1 && c.w <= c.h * 2.3 && c.maxDrop >= 34);
+    if (compact.length < 16) return [block];
+    const Hp = clamp(median(compact.map(c => c.h)), 5, 22);
+    const blockH = block.end - block.start + 1;
+    if (blockH < Math.max(h * 0.25, Hp * 11)) return [block];
+
+    // Identify compact printed horizontal rows using print-sized CCs only (ignoring tall handwriting strokes).
+    const rowW = new Uint32Array(h);
+    for (const c of compact) {
+      if (c.h > Hp * 1.6) continue;
+      for (let y = c.y0; y <= c.y1; y++) rowW[y] += Math.min(c.w, Math.ceil(Hp * 1.4));
+    }
+    const pBands = bands(rowW, Math.max(8, Math.round(width * 0.02)), 2);
+    const pRows = [];
+    for (const pb of pBands) {
+      if (pb.end < block.start || pb.start > block.end) continue;
+      const members = compact.filter(c => c.h <= Hp * 1.6 && c.cy >= pb.start - 2 && c.cy <= pb.end + 2)
+        .sort((p, q) => p.x0 - q.x0);
+      if (members.length < 3) continue;
+      const bandLarge = laneCCs.filter(c => c.h > Hp * 1.75 && c.fill < 0.45 && c.y1 >= pb.start && c.y0 <= pb.end);
+      const printArea = members.reduce((s, m) => s + m.area, 0);
+      const bigArea = bandLarge.reduce((s, m) => s + m.area, 0);
+      if (bigArea > printArea * 1.6 && members.length < 10) continue;
+      let leftIdx = 0;
+      while (leftIdx + 1 < members.length && members[leftIdx + 1].x0 - members[leftIdx].x1 > Hp * 5) leftIdx++;
+      const x0 = members[leftIdx].x0;
+      const x1 = Math.max(...members.map(m => m.x1));
+      const medH = median(members.map(m => m.h));
+      const avgDrop = members.reduce((s, m) => s + m.maxDrop, 0) / members.length;
+      if (x1 - x0 < Hp * 2.5 || avgDrop < 45) continue;
+      pRows.push({ y0: pb.start, y1: Math.min(pb.end, pb.start + Math.ceil(Hp * 1.8)), rawEnd: pb.end, x0, x1, count: members.length, medH, avgDrop });
+    }
+    if (pRows.length < 2) return [block];
+
+    // Find column left margin line M(y) = m0 + slope * y from the leftmost 45% of printed rows.
+    const sortedByX = [...pRows].sort((p, q) => p.x0 - q.x0);
+    const leftRef = sortedByX.slice(0, Math.max(2, Math.ceil(pRows.length * 0.45)));
+    let m0 = median(leftRef.map(r => r.x0)), slope = 0;
+    if (leftRef.length >= 3) {
+      const byY = [...leftRef].sort((p, q) => p.y0 - q.y0);
+      const topR = byY[0], botR = byY[byY.length - 1];
+      if (botR.y0 - topR.y0 > h * 0.25) {
+        const sEst = (botR.x0 - topR.x0) / (botR.y0 - topR.y0);
+        if (Math.abs(sEst) <= 0.085) {
+          slope = sEst;
+          m0 = median(byY.map(r => r.x0 - slope * r.y0));
+        }
+      }
+    }
+    const marginAt = y => m0 + slope * y;
+    const tol = Math.max(8, Hp * 1.15);
+
+    // Select left-margin question-start anchors.
+    const anchors = [];
+    for (const r of pRows) {
+      const dx = r.x0 - marginAt(r.y0);
+      if (dx < -Hp * 2.5 || dx > tol) continue;
+      if (r.y0 < h * 0.20 && r.x0 > a + width * 0.45) continue;
+      if (!anchors.length && r.x1 - r.x0 < width * 0.22 && r.count <= 6 && r.y0 < h * 0.28) continue;
+      const prev = anchors[anchors.length - 1];
+      if (prev && r.y0 - prev.y0 < Math.max(Hp * 3.0, h * 0.055)) continue;
+      anchors.push(r);
+    }
+    if (anchors.length < 2) return [block];
+
+    const gaps = anchors.slice(1).map((a2, i) => a2.y0 - anchors[i].y1);
+    if (median(gaps) < Hp * 2.5) return [block];
+
+    const pad = Math.max(3, Math.round(Hp * 0.5));
+    return anchors.map((anc, i) => {
+      const next = anchors[i + 1];
+      const start = Math.max(block.start, anc.y0 - pad);
+      const end = next ? Math.max(anc.y1 + pad, next.y0 - pad - 2) : block.end;
+      return { start, end, left: anc.x0, right: Math.max(anc.x1, block.right), baseline: anc.y0 };
+    });
   }
 
   function visualBlocks(lane, layout) {
-    const {height:h,xTo,yTo}=layout, {a,b,lines,ink}=lane, width=b-a;
+    const {height:h,xTo,yTo,ccs}=layout, {a,b,lines,ink}=lane, width=b-a;
     if(ink<Math.max(32,h*width*.00023) || !lines.length)return [];
     const size=median(lines.filter(l=>l.end-l.start<h*.055).map(l=>l.end-l.start+1))||7;
     const gaps=lines.slice(1).map((next,i)=>next.start-lines[i].end-1).filter(n=>n>=2);
@@ -514,15 +1220,63 @@
       const spanning=layout.mode==='two' && next.start-title.end>size*1.28 &&
         (a===0 ? title.left>a+width*.53 && title.right>b-width*.08
                : title.left<a+width*.08 && title.right<b-width*.46);
-      if(title.start<h*.145 && (centred||spanning))groups.shift();
+      const g0CCs = ccs ? ccs.filter(c => c.x0 >= a && c.x1 <= b && c.y0 >= title.start - 2 && c.y1 <= title.end + 2) : [];
+      const g0Left = g0CCs.length ? [...g0CCs].sort((p,q)=>p.x0-q.x0)[Math.floor(g0CCs.length*.15)].x0 : title.left;
+      const rightMeta=layout.mode==='two' && a>0 && title.start<h*.22 && g0Left>a+width*.38;
+      if((title.start<h*.145 && (centred||spanning)) || rightMeta)groups.shift();
     }
-    if(groups.length>1){
-      const last=groups[groups.length-1];
+    // Split any giant handwriting-merged blocks into individual questions using print-row anchors.
+    const refined = groups.flatMap(g => splitMergedBlock(g, lane, layout));
+    // Re-attach leading pure-handwriting rows (e.g. working below previous question) to the previous block,
+    // and absorb a trailing pure-handwriting block at the bottom of a column into the last question.
+    if (refined.length > 1 && ccs?.length) {
+      const laneSmall = ccs.filter(c => c.x0 >= a + width * .04 && c.x1 <= b - width * .02 && c.h >= 4 && c.h <= Math.max(15, size * 1.4));
+      const HpLane = clamp(laneSmall.length >= 8 ? median(laneSmall.map(c => c.h)) : size, 5, 18);
+      for (let idx = 1; idx < refined.length; idx++) {
+        const cur = refined[idx], prev = refined[idx - 1];
+        if (cur.end - cur.start < HpLane * 8) continue;
+        // Find crisp printed line peaks inside cur using cy-center clustering (immune to adjacent handwriting)
+        const curCCs = ccs.filter(c => c.x0 >= a + width * .04 && c.x1 <= b - width * .02 && c.y0 >= cur.start - 2 && c.y1 <= cur.end + 2);
+        const curCompact = curCCs.filter(c => c.h >= 4 && c.h <= HpLane * 1.5 && c.w <= HpLane * 1.8 && c.maxDrop >= 40);
+        const cyHist = new Uint16Array(h);
+        for (const c of curCompact) {
+          const yA = Math.max(cur.start, Math.round(c.cy) - 3), yB = Math.min(cur.end, Math.round(c.cy) + 3);
+          for (let y = yA; y <= yB; y++) cyHist[y]++;
+        }
+        let firstPrintY = -1;
+        for (let y = cur.start; y <= cur.end; y++) {
+          if (cyHist[y] < 10) continue;
+          const mem = curCompact.filter(c => Math.abs(c.cy - y) <= 4).sort((p, q) => p.x0 - q.x0);
+          if (mem.length >= 10 && mem[0].x0 <= a + width * .25 && (mem[mem.length - 1].x1 - mem[0].x0) >= width * .35) {
+            firstPrintY = Math.min(...mem.map(m => m.y0));
+            break;
+          }
+        }
+        if (firstPrintY > 0 && firstPrintY - cur.start >= HpLane * 3.5) {
+          const splitY = Math.max(prev.end + 2, firstPrintY - Math.round(HpLane * 0.6));
+          prev.end = splitY - 2;
+          cur.start = splitY;
+        }
+      }
+      // Check if trailing block at bottom of column is pure handwriting without a crisp left-margin print row
+      const last = refined[refined.length - 1];
+      const prev = refined[refined.length - 2];
+      const lastCCs = ccs.filter(c => c.x0 >= a + width * .04 && c.x1 <= b - width * .02 &&
+        c.y0 >= last.start - 2 && c.y1 <= last.end + 2);
+      const smallLeft = lastCCs.filter(c => c.h >= 4 && c.h <= HpLane * 1.5 && c.x0 < a + width * .32 && c.maxDrop >= 40).length;
+      const bigN = lastCCs.filter(c => c.h > HpLane * 1.75 && c.fill < 0.45).length;
+      if (last.start > h * 0.80 && bigN >= 2 && smallLeft <= 2) {
+        prev.end = last.end;
+        refined.pop();
+      }
+    }
+    if(refined.length>1){
+      const last=refined[refined.length-1];
       if(last.start>h*.935&&last.right-last.left<width*.135 && (last.left+last.right)/2>a+width*.35 &&
-          (last.left+last.right)/2<a+width*.65)groups.pop();
+          (last.left+last.right)/2<a+width*.65)refined.pop();
     }
-    return groups.map((q,i)=>{
-      const prev=groups[i-1],next=groups[i+1];
+    return refined.map((q,i)=>{
+      const prev=refined[i-1],next=refined[i+1];
       const padding=Math.max(4,Math.round(size*.42));
       const top=Math.max(0,q.start-padding,prev?Math.floor((prev.end+q.start)/2):0);
       const bottom=Math.min(h,q.end+Math.max(padding,size*.72),next?Math.ceil((next.start+q.end)/2):h);
