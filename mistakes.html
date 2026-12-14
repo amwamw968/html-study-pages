@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>错题本 · 数学专题学习工作台</title>
+  <link rel="stylesheet" href="./mistakes.css">
+  <script defer src="./qrcode.min.js"></script>
+  <script defer src="./image.js"></script>
+  <script defer src="./store.js"></script>
+  <script defer src="./mistakes.js"></script>
+</head>
+<body>
+  <header>
+    <div class="line spread">
+      <a class="back" href="./index.html">← 专题目录</a>
+      <span class="local">本机保存 · 不自动同步</span>
+    </div>
+    <div class="line spread">
+      <h1>错题本<span class="shapes" aria-hidden="true"></span></h1>
+      <nav aria-label="错题本功能">
+        <button id="toIn" aria-current="page" data-view="intake">录入试卷</button>
+        <button id="toBank" data-view="bank">错题库 <b id="total">0</b></button>
+        <button id="toExam" data-view="exam">组卷打印 <b id="count">0</b></button>
+      </nav>
+    </div>
+  </header>
+  <noscript>请启用 JavaScript 使用错题本。</noscript>
+  <main>
+    <section id="intake" aria-label="录入试卷">
+      <input hidden type="file" id="files" multiple accept="image/*,.pdf,application/pdf">
+      <input hidden type="file" id="photo" accept="image/*" capture="environment">
+      <div id="start" class="start">
+        <div class="box lead" id="drop">
+          <svg aria-hidden="true" width="196" height="134" viewBox="0 0 196 134" fill="none" stroke="#181818" stroke-width="3" stroke-linejoin="round">
+            <path fill="#ffcc00" d="M13 38H81L96 50H176V120H13Z"/>
+            <g transform="rotate(9 102 75)">
+              <path fill="#fff" d="M56 14H147V119H56Z"/>
+              <path d="M70 33H128M70 45H107M70 57H133M70 70H110"/>
+              <path stroke="#e63b2e" stroke-width="5" d="M114 39L130 55M130 39L114 55"/>
+            </g>
+            <path fill="#0055ff" d="M13 120L29 75H190L174 120Z"/>
+            <path stroke="#fff" stroke-width="4" d="M48 98H80"/>
+            <path d="M24 7V27M14 17H34M164 20L174 10M169 31H185"/>
+          </svg>
+          <h2>从一份试卷开始</h2>
+          <p>选择整卷 PDF 或多张照片，也可以逐页拍照。<br>每卷最多 16 页，单个文件不超过 30 MB。</p>
+          <div class="line center">
+            <button class="primary large" data-pick="files" id="upload">＋ 选择试卷</button>
+            <button class="large" data-pick="photo" id="camera">拍照录入</button>
+          </div>
+        </div>
+        <aside class="box qr" id="qrBox">
+          <h2>手机扫码拍照</h2>
+          <canvas id="qr" role="img" aria-label="手机扫码打开拍照页"></canvas>
+          <a id="phoneLink">打开拍照页 ↗</a>
+          <p>扫码只打开手机录入页。要在电脑打印，请在手机「错题库」导出备份，再到电脑导入。</p>
+        </aside>
+      </div>
+      <div id="workspace" hidden>
+        <div class="line spread" id="addPages">
+          <div id="pages" class="line" aria-label="试卷页码"></div>
+          <div class="line">
+            <button data-pick="files">＋ 追加试卷</button>
+            <button data-pick="photo">拍下一页</button>
+            <button id="finish">结束本卷</button>
+          </div>
+        </div>
+        <div class="columns">
+          <section class="box" id="finder">
+            <h2>框选一道错题</h2>
+            <p>拖动框选，或点下方红笔候选。红笔不一定代表错题，请核对。</p>
+            <div class="line" id="regions"></div>
+            <div id="stage">
+              <div id="paperImg"></div>
+              <div hidden id="rect"></div>
+            </div>
+            <details>
+              <summary>调整框选范围（像素）</summary>
+              <div class="line">
+                <label>左<input id="x" type="number" min="0" value="0"></label>
+                <label>上<input id="y" type="number" min="0" value="0"></label>
+                <label>宽<input id="w" type="number" min="1"></label>
+                <label>高<input id="h" type="number" min="1"></label>
+                <button id="apply">应用</button>
+              </div>
+            </details>
+          </section>
+          <section class="box" id="editor">
+            <div class="line spread">
+              <h2 id="editTitle">清理与核对</h2>
+              <button hidden id="cancelEdit">返回题库</button>
+            </div>
+            <label>试卷来源<input id="source" maxlength="240" placeholder="例如：六年级数学期中卷"></label>
+            <p id="tip">框选后在这里清理笔迹。确认后会保存选区原图和清理后的题图，请避开姓名等隐私信息。</p>
+            <div id="draft" hidden>
+              <div class="line edits">
+                <label><input id="red" type="checkbox"> 去红笔</label>
+                <label><input id="blue" type="checkbox"> 去蓝笔</label>
+                <button id="revert">还原原图</button>
+              </div>
+              <div class="line">
+                <button id="erase" aria-pressed="false">手动擦除</button>
+                <label class="line">笔刷<input type="range" min="3" max="52" value="16" id="brush"></label>
+                <button id="undo" disabled>撤销</button>
+              </div>
+              <div id="preview"></div>
+              <p>按颜色清理可能误删印刷内容。黑笔或铅笔请开启手动擦除后在题图上涂抹。</p>
+              <div class="line pair">
+                <label>页码<input type="number" id="pageNumber" min="1" max="9999" value="1"></label>
+                <label>原题号<input id="questionNumber" maxlength="64" placeholder="如 12（2）"></label>
+              </div>
+              <label>标签<input id="tags" placeholder="例如：分数，计算失误（逗号分隔）" maxlength="2080"></label>
+              <div class="line spread">
+                <label for="text">题目文字（选填）</label>
+                <button id="ocr">识别题目文字</button>
+              </div>
+              <textarea id="text" rows="3" maxlength="20000" placeholder="保留图形和公式可直接用题图，识别结果请校对。"></textarea>
+              <label>参考答案 / 解析（选填）<textarea id="answer" rows="2" maxlength="20000"></textarea></label>
+              <button id="save" class="primary large">确认错题并入库</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer id="intakeTips">
+        <strong>框选错题 → 清理笔迹 → 确认入库 → 重组打印</strong>
+        <p>照片在本机处理。PDF 和文字识别需联网下载引擎，不上传试卷。整卷不会自动保存，关闭页面前请先确认要留的题目。</p>
+      </footer>
+    </section>
+    <section hidden id="bank" aria-label="错题库">
+      <div class="line spread">
+        <h2>我的错题</h2>
+        <div class="line">
+          <button id="export">导出全部备份</button>
+          <button id="exportSome">导出已选</button>
+          <button data-pick="restore">导入备份</button>
+          <input hidden type="file" id="restore" accept=".json,application/json">
+        </div>
+      </div>
+      <p>本机数据库只在当前浏览器可见。清理浏览器数据前请备份。备份含原题选区和答案，未加密，勿公开分享。导入时跳过已有记录，不覆盖修改。</p>
+      <div id="filters" class="box">
+        <label>搜索<input type="search" id="search" placeholder="文字、来源、标签或题号"></label>
+        <label>来源<select id="origin"></select></label>
+        <label>标签<select id="tag"></select></label>
+        <label>录入日期起<input type="date" id="from"></label>
+        <label>截止<input type="date" id="until"></label>
+        <button id="clear">重置</button>
+      </div>
+      <div id="removed" class="line" hidden>
+        <span>已删除 1 题，离开页面或继续删除后将无法撤销。</span>
+        <button id="recover">撤销删除</button>
+      </div>
+      <div class="line spread controls">
+        <strong id="found"></strong>
+        <div class="line">
+          <button id="all">选择筛选结果</button>
+          <button id="none">清空选择</button>
+          <button data-view="exam" class="primary">去组卷 →</button>
+        </div>
+      </div>
+      <div id="cards"></div>
+      <button id="more" hidden>加载更多</button>
+    </section>
+    <section hidden id="exam" aria-label="组卷打印">
+      <div class="line spread">
+        <h2>试卷预览</h2>
+        <div class="line">
+          <button data-view="bank">← 回题库选题</button>
+          <button id="shuffle">打乱题序</button>
+          <button id="print" class="primary">打印 / 存为 PDF</button>
+        </div>
+      </div>
+      <div class="line box options">
+        <label>试卷标题<input id="examTitle" value="数学错题重练" maxlength="80"></label>
+        <label>答题留白<select id="space"><option value="0">无</option><option selected value="20">2 厘米</option><option value="40">4 厘米</option><option value="60">6 厘米</option></select></label>
+        <label><input type="checkbox" id="useText"> 优先用文字替代题图</label>
+        <label><input type="checkbox" id="solutions"> 卷末附答案</label>
+      </div>
+      <p>用上下箭头调序。缺少题目文字时仍使用题图。建议选择 A4 纵向，关闭浏览器页眉页脚。</p>
+      <div id="sheet"></div>
+    </section>
+  </main>
+  <div id="status" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
