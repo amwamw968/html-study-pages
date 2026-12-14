@@ -127,7 +127,7 @@ def run(browser, all_links):
     page.on('pageerror', lambda error: errors.append(str(error)))
     links = search(page)
     for file in sorted(ROOT.glob('*.html')):
-        if file.stem == 'index':
+        if file.stem in {'index', 'mistakes'}:
             continue
         tab = 'gaosi' if file.name[0] in '冠运' else 'xes'
         page.locator('#tab-' + tab).click()

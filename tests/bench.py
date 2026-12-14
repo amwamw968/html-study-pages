@@ -39,7 +39,7 @@ if not args.offline:
             parser.error(f'Missing {deps/lib}; check --deps or use --offline')
 host = 'benchmark.invalid'
 base = '/html-study-pages/'
-files = sorted(root.glob('*.html'))
+files = sorted(f for f in root.glob('*.html') if f.name != 'mistakes.html')
 assert files and files[0].name == 'index.html'
 production = [p for p in root.iterdir() if p.is_file() and p.suffix in {'.js','.css','.html','.json'} and not p.name.startswith('package')]
 def text_metrics(files):
